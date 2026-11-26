@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMMA(7)/MA(50) 횡보장 필터 비교 대시보드</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    canvas { display: block; width: 100%; }
+    .pill-btn { transition: all 0.15s ease; }
+    .pill-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Header -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--primary)] font-semibold">SIDEWAYS FILTER STUDY</span>
+            <span class="font-mono text-[var(--muted-foreground)]">SMMA(7) × MA(50) · 4h · 1x · 50% 시드 · $100 시작</span>
+          </div>
+          <h1 class="text-lg md:text-xl font-bold mt-1.5">횡보장 필터 적용 전후 비교 (2025~2026 하락·횡보장 + 2023~2024 상승장 검증)</h1>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            진입 시에만 횡보장 필터를 적용하고, 반대 교차 시 기존 포지션 청산은 항상 실행(현금 대기) · 수수료 0.05% · 슬리피지 2 bps · 실제 펀딩비 반영
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-sym="BTCUSDT" class="sym-btn pill-btn active px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold">BTCUSDT</button>
+          <button data-sym="ETHUSDT" class="sym-btn pill-btn px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold">ETHUSDT</button>
+          <span class="text-[var(--border)]">|</span>
+          <button data-mode="both" class="mode-btn pill-btn active px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold">양방향 1x (롱/숏)</button>
+          <button data-mode="long" class="mode-btn pill-btn px-3.5 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold">롱전용 1x (매수/현금)</button>
+        </div>
+      </div>
+      <div id="variantTabs" class="flex flex-wrap gap-1.5 pt-3 border-t border-[var(--border)]"></div>
+    </div>
+
+    <!-- Multi-Regime Comparison Table -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 id="tblTitle" class="text-sm font-semibold"></h2>
+        <span class="text-xs text-[var(--muted-foreground)]">행을 클릭해 강조할 필터를 선택하세요</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <th class="py-2 pr-3">필터 조건</th>
+              <th class="py-2 px-2 text-right">25~26 최종</th>
+              <th class="py-2 px-2 text-right">25~26 MDD</th>
+              <th class="py-2 px-2 text-right">거래수 (승률)</th>
+              <th class="py-2 px-2 text-right">48h 휩소 (손익)</th>
+              <th class="py-2 px-2 text-right">23~24 상승장</th>
+              <th class="py-2 px-2 text-right">4년 통합 최종</th>
+              <th class="py-2 pl-2 text-right">4년 MDD</th>
+            </tr>
+          </thead>
+          <tbody id="compBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Equity Curve & Whipsaw Reduction -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 lg:col-span-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <h2 class="text-sm font-semibold">2025~2026 시드 변화 곡선 ($100 기준)</h2>
+            <p id="eqTip" class="text-xs font-mono text-[var(--muted-foreground)] h-4">차트 위에 마우스를 올려 날짜별 시드를 비교하세요</p>
+          </div>
+          <div id="eqLegend" class="flex flex-wrap gap-2.5 text-xs"></div>
+        </div>
+        <canvas id="eqCanvas" height="260"></canvas>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <h2 class="text-sm font-semibold">48시간 이하 휩소 손실 절감 효과</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mb-3">단기 가짜 교차(≤12봉)에서 발생한 누적 손실 ($)</p>
+          <canvas id="whipCanvas" height="205"></canvas>
+        </div>
+        <div id="whipMeta" class="pt-3 border-t border-[var(--border)] text-xs font-mono text-[var(--muted-foreground)]"></div>
+      </div>
+    </div>
+
+    <!-- Drawdown & Cost Summary -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold">낙폭 비교 (기존 필터없음 vs 선택 필터)</h2>
+          <span id="ddBadge" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+        </div>
+        <canvas id="ddCanvas" height="185"></canvas>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-semibold">선택 필터 상세 지표 (2025~2026)</h2>
+          <span id="detailTag" class="text-xs font-mono text-[var(--primary)]"></span>
+        </div>
+        <div id="detailGrid" class="grid grid-cols-2 gap-2.5 mt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DATA = {"BTCUSDT":{"both":{"labels":["2025-01-01","2025-01-16","2025-01-31","2025-02-16","2025-03-03","2025-03-19","2025-04-03","2025-04-18","2025-05-04","2025-05-19","2025-06-04","2025-06-19","2025-07-04","2025-07-20","2025-08-04","2025-08-20","2025-09-04","2025-09-19","2025-10-05","2025-10-20","2025-11-05","2025-11-20","2025-12-05","2025-12-21","2026-01-05","2026-01-20","2026-02-05","2026-02-20","2026-03-08","2026-03-23","2026-04-07","2026-04-23","2026-05-08","2026-05-24","2026-06-08","2026-06-23","2026-07-09","2026-07-24","2026-08-09","2026-08-24","2026-09-08","2026-09-24","2026-10-09","2026-10-25","2026-11-09","2026-11-24"],"bh":[100.0,105.65,109.14,103.62,91.2,88.49,88.54,89.99,102.17,111.65,112.43,111.63,115.06,125.77,122.34,120.95,118.07,122.68,132.92,118.41,108.83,97.96,95.5,93.95,100.1,94.22,74.92,72.08,71.72,74.74,76.63,82.77,85.44,81.76,67.95,66.83,66.9,68.44,69.03,84.29,83.6,90.04,87.74,86.15,80.48,63.75],"variants":[{"key":"base","label":"기존 (필터 없음)","m25":{"eq":93.47,"ret":-6.53,"mdd":27.36,"trades":108,"wr":32.4,"pf":0.93,"gross":-1.61,"fee":4.89,"fund":-0.03,"whip_cnt":31,"whip_pnl":-44.34,"exp":99.7},"m23":{"eq":156.25,"ret":56.25,"mdd":17.37},"m4y":{"eq":143.33,"ret":43.33,"mdd":29.31},"eq":[100.0,97.51,95.15,96.6,91.84,88.51,89.88,89.75,95.86,94.38,95.86,95.79,92.3,96.38,91.49,92.33,93.25,94.94,99.99,102.32,101.07,103.21,94.12,90.73,85.05,84.4,92.49,90.01,86.72,82.43,80.48,83.84,82.87,83.22,88.7,88.42,89.96,87.5,87.79,95.93,91.01,91.76,89.49,86.77,84.77,93.47],"dd":[0.0,-4.8,-7.1,-5.68,-10.33,-13.58,-12.25,-12.38,-6.41,-7.85,-6.41,-6.48,-9.89,-5.91,-10.67,-9.85,-8.96,-7.31,-2.37,-2.14,-3.33,-1.39,-12.73,-15.87,-21.14,-21.74,-14.24,-16.54,-19.59,-23.57,-25.38,-22.26,-23.16,-22.84,-17.75,-18.01,-16.58,-18.86,-18.6,-11.05,-15.61,-14.91,-17.02,-19.54,-21.39,-13.33]},{"key":"slope6","label":"MA50 기울기 (6봉)","m25":{"eq":107.23,"ret":7.23,"mdd":18.83,"trades":89,"wr":37.1,"pf":1.1,"gross":11.51,"fee":4.23,"fund":-0.06,"whip_cnt":24,"whip_pnl":-32.77,"exp":87.4},"m23":{"eq":145.14,"ret":45.14,"mdd":17.83},"m4y":{"eq":152.76,"ret":52.76,"mdd":18.83},"eq":[100.0,96.23,93.17,94.75,93.53,86.93,88.28,88.21,94.23,94.16,95.22,94.93,92.74,96.85,92.75,92.6,93.38,95.07,100.11,99.13,98.49,102.06,94.11,91.68,89.65,87.95,97.0,94.91,90.63,89.66,91.39,95.2,93.88,94.74,101.97,102.33,103.76,100.92,100.62,109.81,103.73,103.11,99.47,96.72,97.25,107.23],"dd":[0.0,-5.64,-8.64,-7.1,-8.29,-14.76,-13.44,-13.5,-7.6,-7.67,-6.63,-6.92,-9.06,-5.03,-9.05,-9.2,-8.43,-6.78,-1.84,-2.8,-3.42,-1.39,-11.75,-14.03,-15.94,-17.53,-9.04,-11.0,-15.01,-15.93,-14.3,-10.73,-11.96,-11.16,-4.38,-4.04,-2.71,-5.36,-5.65,0.0,-6.43,-6.99,-10.27,-12.76,-12.27,-3.28]},{"key":"atr10","label":"ATR 밴드 1.0x","m25":{"eq":114.71,"ret":14.71,"mdd":15.29,"trades":63,"wr":38.1,"pf":1.27,"gross":17.83,"fee":3.09,"fund":-0.04,"whip_cnt":3,"whip_pnl":-6.78,"exp":75.8},"m23":{"eq":120.79,"ret":20.79,"mdd":19.84},"m4y":{"eq":135.79,"ret":35.79,"mdd":28.77},"eq":[100.0,95.75,93.91,94.35,93.9,90.3,88.75,88.0,93.95,94.54,94.47,93.21,91.15,95.18,94.54,95.65,96.73,97.93,101.83,100.62,102.02,103.44,94.89,94.92,96.5,93.47,102.71,102.89,96.86,95.12,94.53,98.45,96.72,96.68,103.16,102.85,104.38,103.19,103.34,112.67,109.81,109.64,107.4,103.46,104.04,114.71],"dd":[0.0,-6.43,-8.23,-7.8,-8.24,-11.76,-13.27,-14.01,-8.19,-7.61,-7.69,-8.91,-10.93,-6.99,-7.61,-6.53,-5.48,-4.3,-0.5,-2.39,-1.03,-1.49,-12.49,-12.46,-11.0,-13.8,-5.28,-5.11,-10.67,-12.28,-12.82,-9.21,-10.8,-10.84,-4.86,-5.15,-3.74,-4.84,-4.69,0.0,-3.46,-3.61,-5.58,-9.05,-8.54,-1.83]},{"key":"adx20_slope6","label":"ADX≥20 + MA50 기울기","m25":{"eq":104.47,"ret":4.47,"mdd":17.94,"trades":72,"wr":38.9,"pf":1.07,"gross":8.03,"fee":3.5,"fund":-0.05,"whip_cnt":11,"whip_pnl":-19.4,"exp":79.8},"m23":{"eq":131.03,"ret":31.03,"mdd":16.86},"m4y":{"eq":134.36,"ret":34.36,"mdd":17.94},"eq":[100.0,96.23,97.11,97.81,97.13,92.76,91.35,90.64,96.77,97.6,98.71,96.2,93.98,98.14,98.48,98.31,99.14,100.93,105.88,104.84,102.97,103.86,95.82,93.07,94.61,91.89,101.35,99.93,92.75,91.75,92.2,96.04,96.11,96.98,102.96,100.86,100.24,97.5,97.44,106.33,100.24,99.64,96.92,94.23,94.75,104.47],"dd":[0.0,-5.64,-4.77,-4.1,-6.36,-10.57,-11.93,-12.62,-6.7,-5.9,-4.83,-7.26,-9.39,-5.38,-5.05,-5.22,-4.42,-2.69,0.0,-2.37,-4.12,-3.29,-12.04,-14.57,-13.15,-15.65,-6.97,-8.27,-14.87,-15.78,-15.37,-11.84,-11.78,-10.98,-5.49,-7.43,-7.99,-10.51,-10.56,-2.4,-7.99,-8.54,-11.04,-13.5,-13.03,-4.1]},{"key":"atr08_slope6","label":"ATR 0.8x + MA50 기울기","m25":{"eq":113.81,"ret":13.81,"mdd":18.75,"trades":66,"wr":39.4,"pf":1.24,"gross":17.13,"fee":3.24,"fund":-0.08,"whip_cnt":7,"whip_pnl":-14.91,"exp":76.1},"m23":{"eq":125.27,"ret":25.27,"mdd":20.93},"m4y":{"eq":139.94,"ret":39.94,"mdd":24.04},"eq":[100.0,96.23,93.86,94.46,90.56,86.03,84.83,84.86,90.65,91.21,91.98,90.65,88.6,92.52,92.7,92.54,93.62,94.54,98.23,97.27,98.94,101.27,93.02,93.3,95.08,92.2,101.69,100.89,99.62,98.6,98.3,102.38,100.93,101.6,108.79,107.73,109.26,107.65,107.0,116.76,110.45,109.79,106.86,102.74,103.19,113.81],"dd":[0.0,-5.64,-7.97,-7.37,-11.2,-15.65,-16.82,-16.79,-11.11,-10.56,-9.81,-11.11,-13.12,-9.27,-9.1,-9.26,-8.2,-7.3,-3.68,-4.62,-2.98,-1.45,-12.26,-11.99,-10.31,-13.03,-4.07,-4.83,-6.03,-6.99,-7.27,-3.42,-4.8,-4.16,-2.11,-3.53,-2.15,-3.6,-4.18,0.0,-6.3,-6.86,-9.35,-12.84,-12.46,-3.45]}]},"long":{"labels":["2025-01-01","2025-01-16","2025-01-31","2025-02-16","2025-03-03","2025-03-19","2025-04-03","2025-04-18","2025-05-04","2025-05-19","2025-06-04","2025-06-19","2025-07-04","2025-07-20","2025-08-04","2025-08-20","2025-09-04","2025-09-19","2025-10-05","2025-10-20","2025-11-05","2025-11-20","2025-12-05","2025-12-21","2026-01-05","2026-01-20","2026-02-05","2026-02-20","2026-03-08","2026-03-23","2026-04-07","2026-04-23","2026-05-08","2026-05-24","2026-06-08","2026-06-23","2026-07-09","2026-07-24","2026-08-09","2026-08-24","2026-09-08","2026-09-24","2026-10-09","2026-10-25","2026-11-09","2026-11-24"],"bh":[100.0,105.65,109.14,103.62,91.2,88.49,88.54,89.99,102.17,111.65,112.43,111.63,115.06,125.77,122.34,120.95,118.07,122.68,132.92,118.41,108.83,97.96,95.5,93.95,100.1,94.22,74.92,72.08,71.72,74.74,76.63,82.77,85.44,81.76,67.95,66.83,66.9,68.44,69.03,84.29,83.6,90.04,87.74,86.15,80.48,63.75],"variants":[{"key":"base","label":"기존 (필터 없음)","m25":{"eq":88.01,"ret":-11.99,"mdd":22.72,"trades":54,"wr":27.8,"pf":0.74,"gross":-7.62,"fee":2.52,"fund":-1.85,"whip_cnt":16,"whip_pnl":-23.54,"exp":47.4},"m23":{"eq":190.48,"ret":90.48,"mdd":8.94},"m4y":{"eq":167.64,"ret":67.64,"mdd":22.85},"eq":[100.0,99.14,98.68,98.14,92.72,90.39,91.07,91.33,97.55,98.93,99.82,99.57,98.48,102.84,99.45,99.55,99.41,101.21,105.97,104.22,101.42,99.92,95.03,92.92,91.4,89.68,89.68,87.68,85.97,84.78,84.34,87.86,88.07,87.26,86.42,85.93,86.65,85.91,86.18,94.87,92.16,94.24,92.44,90.58,88.01,88.01],"dd":[0.0,-3.2,-4.85,-5.38,-10.6,-12.85,-12.19,-11.94,-5.94,-4.61,-3.76,-4.0,-5.05,-2.14,-5.37,-5.27,-5.41,-3.69,0.0,-1.9,-4.54,-5.95,-10.55,-12.54,-13.97,-15.59,-15.59,-17.47,-19.08,-20.2,-20.61,-17.3,-17.11,-17.86,-18.66,-19.12,-18.44,-19.14,-18.88,-10.7,-13.25,-11.3,-12.99,-14.74,-17.16,-17.16]},{"key":"slope6","label":"MA50 기울기 (6봉)","m25":{"eq":99.91,"ret":-0.09,"mdd":16.93,"trades":42,"wr":35.7,"pf":1.0,"gross":3.7,"fee":2.09,"fund":-1.7,"whip_cnt":9,"whip_pnl":-11.68,"exp":41.7},"m23":{"eq":165.96,"ret":65.96,"mdd":14.29},"m4y":{"eq":165.81,"ret":65.81,"mdd":16.93},"eq":[100.0,97.87,97.88,97.5,95.65,93.09,93.8,94.14,100.56,101.98,102.89,102.79,101.07,105.55,103.4,103.43,103.1,104.97,109.95,108.14,106.41,106.41,100.82,99.62,100.08,98.18,98.18,96.51,93.54,92.24,94.13,98.05,98.17,97.27,97.27,96.45,96.94,96.12,95.88,105.59,102.57,104.57,101.67,99.91,99.91,99.91],"dd":[0.0,-4.04,-4.33,-4.69,-6.5,-9.01,-8.31,-7.98,-1.71,-1.41,-2.34,-2.43,-4.06,-2.14,-4.14,-4.1,-4.41,-2.68,0.0,-1.9,-3.52,-3.52,-8.6,-9.68,-9.26,-10.98,-10.98,-12.51,-15.2,-16.37,-14.66,-11.1,-11.0,-11.81,-11.81,-12.56,-12.11,-12.86,-13.07,-4.27,-7.01,-5.2,-7.82,-9.42,-9.42,-9.42]},{"key":"atr10","label":"ATR 밴드 1.0x","m25":{"eq":101.6,"ret":1.6,"mdd":15.65,"trades":31,"wr":41.9,"pf":1.06,"gross":4.62,"fee":1.55,"fund":-1.47,"whip_cnt":1,"whip_pnl":-1.76,"exp":35.4},"m23":{"eq":142.59,"ret":42.59,"mdd":17.47},"m4y":{"eq":144.88,"ret":44.88,"mdd":17.47},"eq":[100.0,97.81,98.73,98.73,98.73,95.98,94.74,94.35,100.74,101.37,101.26,100.14,98.55,102.91,102.91,102.97,102.97,104.24,109.09,107.29,105.59,105.59,99.47,99.5,101.44,98.37,98.37,98.37,95.46,93.54,94.82,98.75,98.69,97.79,97.79,97.04,97.62,96.5,96.43,106.06,103.37,105.59,103.36,101.6,101.6,101.6],"dd":[0.0,-4.42,-3.52,-3.52,-3.52,-6.21,-7.42,-7.8,-1.56,-1.0,-2.33,-3.41,-4.94,-2.14,-2.14,-2.6,-2.6,-1.39,0.0,-1.9,-3.52,-3.52,-9.11,-9.09,-7.32,-10.12,-10.12,-10.12,-12.78,-14.53,-13.36,-9.77,-9.83,-10.65,-10.65,-11.33,-10.8,-11.82,-11.89,-3.09,-5.55,-3.52,-5.56,-7.17,-7.17,-7.17]},{"key":"adx20_slope6","label":"ADX≥20 + MA50 기울기","m25":{"eq":96.96,"ret":-3.04,"mdd":19.82,"trades":34,"wr":41.2,"pf":0.92,"gross":0.18,"fee":1.69,"fund":-1.52,"whip_cnt":3,"whip_pnl":-5.38,"exp":37.5},"m23":{"eq":146.3,"ret":46.3,"mdd":19.22},"m4y":{"eq":141.86,"ret":41.86,"mdd":19.82},"eq":[100.0,97.87,98.76,98.76,97.64,97.64,95.42,95.08,101.52,103.92,104.85,102.45,100.74,105.2,105.2,105.24,104.9,106.8,111.87,110.03,107.02,107.02,101.4,100.19,102.14,99.2,99.2,97.51,91.85,90.58,92.38,96.22,96.29,95.41,95.41,93.38,93.86,93.06,93.05,102.47,99.55,101.48,98.67,96.96,96.96,96.96],"dd":[0.0,-4.04,-3.46,-3.46,-4.55,-4.55,-6.73,-7.06,-0.78,-0.49,-2.36,-4.59,-6.19,-2.14,-2.14,-2.6,-2.91,-1.16,0.0,-1.9,-4.57,-4.57,-9.59,-10.67,-8.93,-11.55,-11.55,-13.06,-18.1,-19.24,-17.64,-14.2,-14.15,-14.93,-14.93,-16.74,-16.31,-17.03,-17.03,-8.63,-11.24,-9.51,-12.02,-13.55,-13.55,-13.55]},{"key":"atr08_slope6","label":"ATR 0.8x + MA50 기울기","m25":{"eq":105.6,"ret":5.6,"mdd":12.74,"trades":32,"wr":43.8,"pf":1.2,"gross":8.73,"fee":1.63,"fund":-1.5,"whip_cnt":2,"whip_pnl":-3.17,"exp":36.0},"m23":{"eq":146.62,"ret":46.62,"mdd":14.93},"m4y":{"eq":154.83,"ret":54.83,"mdd":14.93},"eq":[100.0,97.87,98.76,98.76,97.42,94.71,93.86,94.32,100.75,101.38,101.99,100.79,99.15,103.54,103.54,103.57,103.57,104.59,109.55,107.75,106.03,106.03,100.04,100.07,102.26,99.16,99.16,99.16,98.24,96.94,98.51,102.6,102.67,101.74,101.74,100.87,101.39,99.89,99.88,109.99,107.56,109.66,107.43,105.6,105.6,105.6],"dd":[0.0,-4.04,-3.46,-3.46,-4.77,-7.42,-8.25,-7.81,-1.51,-1.0,-2.34,-3.49,-5.06,-2.14,-2.14,-2.6,-2.6,-1.64,0.0,-1.9,-3.52,-3.52,-8.97,-8.95,-6.96,-9.77,-9.77,-9.77,-10.61,-11.8,-10.37,-6.65,-6.58,-7.43,-7.43,-8.22,-7.75,-9.11,-9.12,0.0,-3.14,-1.31,-3.31,-4.96,-4.96,-4.96]}]}},"ETHUSDT":{"both":{"labels":["2025-01-01","2025-01-16","2025-01-31","2025-02-16","2025-03-03","2025-03-19","2025-04-03","2025-04-18","2025-05-04","2025-05-19","2025-06-04","2025-06-19","2025-07-04","2025-07-20","2025-08-04","2025-08-20","2025-09-04","2025-09-19","2025-10-05","2025-10-20","2025-11-05","2025-11-20","2025-12-05","2025-12-21","2026-01-05","2026-01-20","2026-02-05","2026-02-20","2026-03-08","2026-03-23","2026-04-07","2026-04-23","2026-05-08","2026-05-24","2026-06-08","2026-06-23","2026-07-09","2026-07-24","2026-08-09","2026-08-24","2026-09-08","2026-09-24","2026-10-09","2026-10-25","2026-11-09","2026-11-24"],"bh":[100.0,99.86,98.37,80.33,62.85,57.77,53.49,47.34,54.86,73.5,78.31,75.44,74.73,109.33,108.71,123.39,131.3,132.33,137.28,119.33,99.38,90.1,90.54,88.84,95.23,87.6,61.97,58.52,58.25,63.43,66.75,69.4,69.02,63.14,50.4,49.68,51.97,55.53,57.03,74.13,74.05,80.26,73.83,70.41,64.0,50.07],"variants":[{"key":"base","label":"기존 (필터 없음)","m25":{"eq":96.69,"ret":-3.31,"mdd":35.36,"trades":113,"wr":27.4,"pf":0.98,"gross":3.19,"fee":5.46,"fund":-1.03,"whip_cnt":35,"whip_pnl":-65.65,"exp":100.0},"m23":{"eq":106.1,"ret":6.1,"mdd":36.82},"m4y":{"eq":102.36,"ret":2.36,"mdd":36.82},"eq":[100.0,93.61,82.63,84.63,86.56,90.6,92.54,95.96,96.42,106.79,97.71,86.15,87.11,107.18,106.62,116.52,102.98,104.67,112.17,113.69,122.04,114.22,108.54,112.33,107.72,103.4,111.01,107.54,94.54,92.73,88.52,86.78,81.83,83.73,91.13,93.52,97.15,100.51,94.94,106.04,99.36,93.63,92.65,91.01,87.69,96.69],"dd":[0.0,-7.82,-18.63,-16.67,-14.76,-10.78,-8.88,-5.5,-5.05,-4.65,-12.76,-23.07,-22.22,-4.3,-4.8,-4.97,-16.01,-14.64,-8.53,-7.29,-1.23,-7.56,-12.16,-9.09,-12.82,-16.31,-10.15,-12.97,-23.49,-24.95,-28.36,-29.77,-33.77,-32.23,-26.25,-24.32,-21.38,-18.66,-23.17,-14.18,-19.59,-24.22,-25.01,-26.34,-29.03,-21.75]},{"key":"slope6","label":"MA50 기울기 (6봉)","m25":{"eq":100.52,"ret":0.52,"mdd":28.17,"trades":96,"wr":30.2,"pf":1.0,"gross":6.05,"fee":4.56,"fund":-0.97,"whip_cnt":24,"whip_pnl":-49.06,"exp":88.3},"m23":{"eq":97.58,"ret":-2.42,"mdd":33.26},"m4y":{"eq":98.09,"ret":-1.91,"mdd":33.26},"eq":[100.0,93.67,85.72,87.89,90.5,93.93,93.35,96.69,97.03,105.51,96.42,85.02,86.89,107.1,104.06,108.29,97.04,98.01,104.07,102.46,109.92,104.31,96.63,100.0,99.78,93.48,103.98,100.72,89.5,86.71,87.06,87.11,83.9,86.19,94.02,94.83,96.72,100.01,94.5,105.88,100.58,96.35,93.93,94.23,91.17,100.52],"dd":[0.0,-6.46,-14.41,-12.24,-9.63,-6.21,-6.78,-5.47,-5.14,-5.79,-13.91,-24.09,-22.42,-4.37,-7.08,-6.06,-15.82,-14.99,-9.73,-11.13,-4.66,-9.52,-16.19,-13.26,-13.45,-18.92,-9.81,-12.63,-22.37,-24.79,-24.48,-24.44,-27.23,-25.24,-18.45,-17.75,-16.11,-13.25,-18.03,-8.16,-12.76,-16.43,-18.52,-18.27,-20.92,-12.81]},{"key":"atr10","label":"ATR 밴드 1.0x","m25":{"eq":123.21,"ret":23.21,"mdd":31.5,"trades":63,"wr":42.9,"pf":1.19,"gross":27.48,"fee":3.39,"fund":-0.89,"whip_cnt":5,"whip_pnl":-23.93,"exp":73.3},"m23":{"eq":101.16,"ret":1.16,"mdd":24.14},"m4y":{"eq":124.64,"ret":24.64,"mdd":31.5},"eq":[100.0,95.1,88.69,91.27,96.25,100.21,99.15,102.64,105.04,114.5,103.5,98.94,101.2,124.77,121.23,128.05,113.13,113.41,120.88,121.92,126.52,117.98,105.73,106.26,108.89,103.21,113.75,113.54,99.21,98.57,96.04,97.63,94.01,96.51,105.56,106.37,108.51,112.2,110.14,123.4,119.14,115.63,116.68,115.78,111.81,123.21],"dd":[0.0,-6.77,-13.05,-10.53,-5.64,-1.76,-2.8,-5.76,-3.55,-4.63,-13.8,-17.6,-15.71,0.0,-6.16,-5.24,-16.27,-16.07,-10.54,-9.77,-6.37,-12.69,-21.75,-21.36,-19.41,-23.62,-15.82,-15.97,-26.58,-27.05,-28.92,-27.75,-30.43,-28.58,-21.88,-21.28,-19.69,-16.96,-18.49,-8.68,-11.83,-14.43,-13.65,-14.31,-17.25,-8.82]},{"key":"adx20_slope6","label":"ADX≥20 + MA50 기울기","m25":{"eq":113.7,"ret":13.7,"mdd":24.0,"trades":68,"wr":39.7,"pf":1.11,"gross":18.07,"fee":3.57,"fund":-0.79,"whip_cnt":12,"whip_pnl":-38.58,"exp":75.3},"m23":{"eq":111.28,"ret":11.28,"mdd":30.13},"m4y":{"eq":126.52,"ret":26.52,"mdd":30.13},"eq":[100.0,94.68,89.24,94.72,96.42,100.11,99.32,104.13,105.48,115.0,108.43,94.04,93.14,114.13,110.91,115.41,101.34,102.45,108.79,107.1,112.92,111.31,103.17,106.77,109.98,106.25,118.18,114.49,101.39,101.53,100.8,102.46,100.18,103.85,113.29,109.36,111.5,115.29,109.46,117.82,111.97,109.88,106.89,106.61,103.12,113.7],"dd":[0.0,-6.42,-11.8,-6.39,-4.7,-1.06,-1.84,-4.33,-3.08,-4.63,-10.08,-22.01,-22.76,-5.35,-8.03,-6.06,-17.52,-16.62,-11.46,-12.83,-8.1,-9.4,-16.03,-13.1,-10.48,-13.52,-3.81,-6.83,-17.48,-17.37,-17.97,-16.61,-18.47,-15.48,-7.8,-11.0,-9.26,-6.17,-10.92,-4.12,-8.88,-10.58,-13.01,-13.24,-16.08,-7.47]},{"key":"atr08_slope6","label":"ATR 0.8x + MA50 기울기","m25":{"eq":116.13,"ret":16.13,"mdd":26.4,"trades":67,"wr":40.3,"pf":1.13,"gross":20.43,"fee":3.42,"fund":-0.87,"whip_cnt":5,"whip_pnl":-22.57,"exp":75.5},"m23":{"eq":94.75,"ret":-5.25,"mdd":29.95},"m4y":{"eq":110.04,"ret":10.04,"mdd":31.94},"eq":[100.0,94.39,87.44,91.22,91.09,94.84,93.39,96.77,99.04,109.62,97.84,89.71,91.68,113.01,109.81,114.27,102.4,103.18,109.57,107.87,112.91,112.35,101.88,102.33,105.12,98.36,108.3,107.97,95.46,95.08,92.92,94.46,92.09,95.47,104.14,105.04,107.14,110.78,105.9,118.67,113.83,110.18,111.34,109.21,105.39,116.13],"dd":[0.0,-7.46,-14.28,-10.57,-10.7,-7.03,-8.44,-5.68,-3.47,-5.73,-15.86,-22.86,-21.16,-2.82,-6.16,-6.06,-15.82,-15.18,-9.93,-11.33,-7.18,-7.64,-16.25,-15.88,-13.58,-19.15,-10.97,-11.24,-21.53,-21.84,-23.61,-22.35,-24.3,-21.52,-14.39,-13.65,-11.93,-8.93,-12.94,-2.45,-6.43,-9.42,-8.47,-10.22,-13.37,-4.53]}]},"long":{"labels":["2025-01-01","2025-01-16","2025-01-31","2025-02-16","2025-03-03","2025-03-19","2025-04-03","2025-04-18","2025-05-04","2025-05-19","2025-06-04","2025-06-19","2025-07-04","2025-07-20","2025-08-04","2025-08-20","2025-09-04","2025-09-19","2025-10-05","2025-10-20","2025-11-05","2025-11-20","2025-12-05","2025-12-21","2026-01-05","2026-01-20","2026-02-05","2026-02-20","2026-03-08","2026-03-23","2026-04-07","2026-04-23","2026-05-08","2026-05-24","2026-06-08","2026-06-23","2026-07-09","2026-07-24","2026-08-09","2026-08-24","2026-09-08","2026-09-24","2026-10-09","2026-10-25","2026-11-09","2026-11-24"],"bh":[100.0,99.86,98.37,80.33,62.85,57.77,53.49,47.34,54.86,73.5,78.31,75.44,74.73,109.33,108.71,123.39,131.3,132.33,137.28,119.33,99.38,90.1,90.54,88.84,95.23,87.6,61.97,58.52,58.25,63.43,66.75,69.4,69.02,63.14,50.4,49.68,51.97,55.53,57.03,74.13,74.05,80.26,73.83,70.41,64.0,50.07],"variants":[{"key":"base","label":"기존 (필터 없음)","m25":{"eq":91.42,"ret":-8.58,"mdd":30.7,"trades":56,"wr":26.8,"pf":0.9,"gross":-3.63,"fee":2.72,"fund":-2.24,"whip_cnt":18,"whip_pnl":-38.17,"exp":46.8},"m23":{"eq":133.05,"ret":33.05,"mdd":18.66},"m4y":{"eq":121.63,"ret":21.63,"mdd":30.7},"eq":[100.0,96.69,90.56,87.41,83.58,84.3,83.61,82.93,86.36,98.16,95.44,88.98,89.24,109.79,109.21,117.91,112.95,114.06,119.3,116.04,115.33,108.64,106.23,107.55,107.19,103.0,99.27,96.33,90.46,91.58,90.71,90.75,88.07,87.24,87.24,88.2,90.91,94.06,92.05,104.26,100.82,99.94,97.38,95.33,91.42,91.42],"dd":[0.0,-6.48,-12.42,-15.46,-19.16,-18.46,-19.13,-19.79,-16.47,-5.06,-7.7,-13.94,-13.69,0.0,-3.91,-6.25,-10.19,-9.31,-5.14,-7.73,-8.3,-13.61,-15.54,-14.48,-14.77,-18.1,-21.07,-23.4,-28.07,-27.18,-27.87,-27.84,-29.97,-30.63,-30.63,-29.87,-27.71,-25.21,-26.81,-17.1,-19.83,-20.53,-22.57,-24.2,-27.31,-27.31]},{"key":"slope6","label":"MA50 기울기 (6봉)","m25":{"eq":99.89,"ret":-0.11,"mdd":23.16,"trades":45,"wr":31.1,"pf":1.0,"gross":4.17,"fee":2.25,"fund":-2.03,"whip_cnt":10,"whip_pnl":-27.78,"exp":40.5},"m23":{"eq":129.92,"ret":29.92,"mdd":18.89},"m4y":{"eq":129.77,"ret":29.77,"mdd":25.98},"eq":[100.0,96.9,93.9,90.75,86.5,86.5,83.48,82.4,85.68,97.4,94.7,88.29,89.5,110.32,109.73,114.36,110.88,112.41,115.98,112.85,111.99,106.52,102.35,103.63,107.46,103.26,103.26,100.2,95.11,96.28,98.88,98.93,97.35,96.44,96.44,96.92,98.06,101.39,99.27,112.49,108.78,107.83,103.74,103.74,99.89,99.89],"dd":[0.0,-5.0,-7.94,-11.04,-15.2,-15.2,-18.16,-19.22,-16.01,-4.78,-7.43,-13.69,-12.51,0.0,-3.94,-6.06,-8.92,-7.66,-4.73,-7.3,-8.0,-12.5,-15.93,-14.88,-11.73,-15.18,-15.18,-17.69,-21.87,-20.91,-18.78,-18.74,-20.03,-20.78,-20.78,-20.39,-19.45,-16.71,-18.46,-7.59,-10.65,-11.42,-14.79,-14.79,-17.95,-17.95]},{"key":"atr10","label":"ATR 밴드 1.0x","m25":{"eq":103.27,"ret":3.27,"mdd":28.25,"trades":31,"wr":41.9,"pf":1.06,"gross":6.53,"fee":1.54,"fund":-1.72,"whip_cnt":2,"whip_pnl":-8.39,"exp":33.3},"m23":{"eq":115.21,"ret":15.21,"mdd":19.7},"m4y":{"eq":118.97,"ret":18.97,"mdd":28.25},"eq":[100.0,96.9,94.86,94.86,94.86,94.86,91.94,90.67,92.79,101.15,93.07,89.0,90.3,111.32,110.73,116.07,112.54,112.8,116.79,113.63,109.75,103.89,97.72,98.91,101.76,97.65,97.65,97.65,90.26,90.46,92.02,93.54,91.51,91.51,91.51,91.95,93.04,96.21,95.88,108.47,107.31,108.56,107.64,107.64,103.27,103.27],"dd":[0.0,-5.0,-7.01,-7.01,-7.01,-7.01,-9.86,-11.11,-9.03,-4.63,-12.25,-16.09,-14.87,0.0,-3.94,-6.09,-8.95,-8.74,-5.51,-8.06,-11.2,-15.94,-20.94,-19.97,-17.67,-20.99,-20.99,-20.99,-26.97,-26.81,-25.55,-24.32,-25.96,-25.96,-25.96,-25.6,-24.72,-22.16,-22.43,-12.24,-13.18,-12.17,-12.91,-12.91,-16.45,-16.45]},{"key":"adx20_slope6","label":"ADX≥20 + MA50 기울기","m25":{"eq":86.57,"ret":-13.43,"mdd":23.73,"trades":36,"wr":36.1,"pf":0.79,"gross":-10.18,"fee":1.71,"fund":-1.54,"whip_cnt":8,"whip_pnl":-22.16,"exp":34.0},"m23":{"eq":138.68,"ret":38.68,"mdd":19.59},"m4y":{"eq":120.06,"ret":20.06,"mdd":23.73},"eq":[100.0,96.16,96.16,96.16,90.87,90.87,87.55,87.55,88.7,96.7,93.15,85.43,83.92,102.83,102.29,106.61,103.37,104.49,107.81,104.9,102.31,102.31,98.3,99.53,102.9,98.5,98.5,95.59,90.73,91.9,93.48,95.02,92.9,92.9,92.9,89.2,90.25,93.32,91.01,98.91,95.68,93.9,89.91,89.91,86.57,86.57],"dd":[0.0,-4.96,-4.96,-4.96,-10.19,-10.19,-13.47,-13.47,-12.34,-4.63,-8.13,-15.75,-17.23,0.0,-3.84,-6.06,-8.92,-7.93,-5.01,-7.57,-9.85,-9.85,-13.38,-12.3,-9.33,-13.2,-13.2,-15.77,-20.05,-19.02,-17.63,-16.27,-18.14,-18.14,-18.14,-21.4,-20.48,-17.77,-19.81,-12.85,-15.69,-17.26,-20.78,-20.78,-23.72,-23.72]},{"key":"atr08_slope6","label":"ATR 0.8x + MA50 기울기","m25":{"eq":106.32,"ret":6.32,"mdd":23.94,"trades":33,"wr":39.4,"pf":1.11,"gross":9.79,"fee":1.67,"fund":-1.8,"whip_cnt":3,"whip_pnl":-14.58,"exp":34.4},"m23":{"eq":108.96,"ret":8.96,"mdd":21.18},"m4y":{"eq":115.85,"ret":15.85,"mdd":27.35},"eq":[100.0,96.9,95.55,95.55,90.47,90.47,87.32,86.18,88.2,98.67,93.65,89.56,90.78,111.9,111.3,116.0,112.47,113.32,116.92,113.77,111.06,111.06,104.46,105.73,109.04,104.64,104.64,104.64,94.83,95.53,97.47,99.08,97.32,97.32,97.32,97.8,98.95,102.31,99.52,112.78,110.87,111.77,110.83,110.83,106.32,106.32],"dd":[0.0,-5.0,-6.33,-6.33,-11.3,-11.3,-14.4,-15.51,-13.53,-4.73,-9.57,-13.53,-12.34,0.0,-3.94,-6.06,-8.92,-8.23,-5.31,-7.87,-10.06,-10.06,-15.41,-14.38,-11.69,-15.26,-15.26,-15.26,-23.21,-22.64,-21.07,-19.76,-21.19,-21.19,-21.19,-20.8,-19.87,-17.15,-19.41,-8.67,-10.21,-9.48,-10.25,-10.25,-13.9,-13.9]}]}}};
+
+    let activeSym = "BTCUSDT";
+    let activeMode = "both";
+    let activeIdx = 2; // Default highlight: ATR 밴드 1.0x
+
+    function css(n, fb) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb; }
+    function pal() {
+      return {
+        fg: css("--foreground", "#e2e8f0"),
+        muted: css("--muted-foreground", "#94a3b8"),
+        border: css("--border", "#334155"),
+        primary: css("--primary", "#3b82f6"),
+        success: css("--success", "#22c55e"),
+        warning: css("--warning", "#f59e0b"),
+        error: css("--error", "#ef4444"),
+        series: [
+          css("--muted-foreground", "#94a3b8"),
+          css("--chart-1", "#3b82f6"),
+          css("--chart-2", "#22c55e"),
+          css("--chart-3", "#f59e0b"),
+          css("--chart-4", "#a855f7"),
+        ],
+      };
+    }
+
+    const fmtS = (v) => (v > 0 ? "+" : v < 0 ? "-" : "") + "$" + Math.abs(v).toFixed(2);
+    const fmtM = (v) => "$" + Number(v).toFixed(2);
+    const fmtP = (v) => (v > 0 ? "+" : "") + Number(v).toFixed(2) + "%";
+
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, Math.floor(c.getBoundingClientRect().width));
+      const h = parseInt(c.getAttribute("height"), 10);
+      c.width = w * dpr; c.height = h * dpr;
+      const ctx = c.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function curBucket() { return DATA[activeSym][activeMode]; }
+
+    function renderControlsAndTable() {
+      document.querySelectorAll(".sym-btn").forEach((b) => b.classList.toggle("active", b.dataset.sym === activeSym));
+      document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === activeMode));
+
+      const bucket = curBucket();
+      const modeLbl = activeMode === "both" ? "양방향 1x (롱/숏)" : "롱전용 1x (매수/현금)";
+      document.getElementById("tblTitle").textContent = `${activeSym} 4h · ${modeLbl} — 횡보장 필터별 전 구간 성과`;
+
+      const vt = document.getElementById("variantTabs");
+      vt.innerHTML = "";
+      bucket.variants.forEach((v, i) => {
+        const b = document.createElement("button");
+        b.className = "pill-btn px-3 py-1 rounded-lg border border-[var(--border)] text-xs font-medium" + (i === activeIdx ? " active" : "");
+        b.textContent = v.label;
+        b.onclick = () => { activeIdx = i; renderAll(); };
+        vt.appendChild(b);
+      });
+
+      const tbody = document.getElementById("compBody");
+      tbody.innerHTML = bucket.variants.map((v, i) => {
+        const m = v.m25, m23 = v.m23, m4 = v.m4y;
+        const sel = i === activeIdx ? "bg-[var(--background)] font-semibold" : "hover:bg-[var(--background)]/60";
+        return `<tr data-i="${i}" class="border-b border-[var(--border)]/70 cursor-pointer font-mono ${sel}">
+          <td class="py-2 pr-3 font-sans">${v.label}</td>
+          <td class="py-2 px-2 text-right ${m.ret >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"}">${fmtM(m.eq)} (${fmtP(m.ret)})</td>
+          <td class="py-2 px-2 text-right text-[var(--error)]">-${m.mdd.toFixed(1)}%</td>
+          <td class="py-2 px-2 text-right">${m.trades}회 (${m.wr.toFixed(1)}%)</td>
+          <td class="py-2 px-2 text-right text-[var(--warning)]">${m.whip_cnt}건 (${fmtS(m.whip_pnl)})</td>
+          <td class="py-2 px-2 text-right ${m23.ret >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"}">${fmtM(m23.eq)} (${fmtP(m23.ret)})</td>
+          <td class="py-2 px-2 text-right ${m4.ret >= 0 ? "text-[var(--success)]" : "text-[var(--error)]"}">${fmtM(m4.eq)} (${fmtP(m4.ret)})</td>
+          <td class="py-2 pl-2 text-right text-[var(--error)]">-${m4.mdd.toFixed(1)}%</td>
+        </tr>`;
+      }).join("");
+      tbody.querySelectorAll("tr").forEach((tr) => tr.onclick = () => { activeIdx = Number(tr.dataset.i); renderAll(); });
+    }
+
+    function drawEquity(hoverIdx = null) {
+      const { ctx, w, h } = setupCanvas("eqCanvas");
+      const p = pal();
+      const bucket = curBucket();
+      const labels = bucket.labels;
+      const pad = { l: 48, r: 14, t: 12, b: 26 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+      const lines = bucket.variants.map((v, i) => ({
+        name: v.label,
+        data: v.eq,
+        color: p.series[i % p.series.length],
+        width: i === activeIdx ? 2.8 : (i === 0 ? 1.5 : 1.15),
+        dash: i === 0 ? [3, 3] : [],
+      }));
+      lines.push({ name: "Buy & Hold", data: bucket.bh, color: p.error, width: 1.1, dash: [5, 5] });
+
+      document.getElementById("eqLegend").innerHTML = lines.map((l) =>
+        `<span class="inline-flex items-center gap-1"><span style="width:10px;height:3px;display:inline-block;background:${l.color}"></span>${l.name}</span>`
+      ).join("");
+
+      let minY = Infinity, maxY = -Infinity;
+      lines.forEach((l) => l.data.forEach((v) => { if (v < minY) minY = v; if (v > maxY) maxY = v; }));
+      const padY = (maxY - minY) * 0.08;
+      minY = Math.max(0, minY - padY); maxY += padY;
+
+      const n = labels.length;
+      const xOf = (i) => pad.l + (i / (n - 1)) * pw;
+      const yOf = (v) => pad.t + ph - ((v - minY) / (maxY - minY)) * ph;
+
+      ctx.strokeStyle = p.border; ctx.fillStyle = p.muted; ctx.font = "11px monospace";
+      for (let g = 0; g <= 4; g++) {
+        const val = minY + (maxY - minY) * (g / 4);
+        const y = yOf(val);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText("$" + val.toFixed(0), 6, y + 4);
+      }
+
+      const y100 = yOf(100);
+      if (y100 >= pad.t && y100 <= pad.t + ph) {
+        ctx.save(); ctx.strokeStyle = p.muted; ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(pad.l, y100); ctx.lineTo(w - pad.r, y100); ctx.stroke(); ctx.restore();
+      }
+
+      lines.forEach((l) => {
+        ctx.save(); ctx.strokeStyle = l.color; ctx.lineWidth = l.width; ctx.setLineDash(l.dash);
+        ctx.beginPath();
+        l.data.forEach((v, i) => { const x = xOf(i), y = yOf(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.stroke(); ctx.restore();
+      });
+
+      for (let t = 0; t <= 5; t++) {
+        const idx = Math.round((t / 5) * (n - 1));
+        ctx.fillStyle = p.muted;
+        ctx.fillText(labels[idx], Math.min(w - 72, Math.max(pad.l, xOf(idx) - 30)), h - 6);
+      }
+
+      if (hoverIdx !== null) {
+        const hx = xOf(hoverIdx);
+        ctx.save(); ctx.strokeStyle = p.muted; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke(); ctx.restore();
+        const sel = bucket.variants[activeIdx];
+        const base = bucket.variants[0];
+        document.getElementById("eqTip").textContent =
+          `${labels[hoverIdx]} | ${sel.label}: ${fmtM(sel.eq[hoverIdx])} | 기존: ${fmtM(base.eq[hoverIdx])} | B&H: ${fmtM(bucket.bh[hoverIdx])}`;
+      }
+    }
+
+    function drawWhipsawBars() {
+      const { ctx, w, h } = setupCanvas("whipCanvas");
+      const p = pal();
+      const variants = curBucket().variants;
+      const maxLoss = Math.max(10, ...variants.map((v) => Math.abs(v.m25.whip_pnl)));
+      const pad = { l: 112, r: 58, t: 8, b: 8 };
+      const pw = w - pad.l - pad.r;
+      const rh = (h - pad.t - pad.b) / variants.length;
+
+      variants.forEach((v, i) => {
+        const y = pad.t + i * rh + rh * 0.2;
+        const bh = rh * 0.56;
+        const loss = Math.abs(v.m25.whip_pnl);
+        const bw = (loss / maxLoss) * pw;
+
+        ctx.fillStyle = i === activeIdx ? p.fg : p.muted;
+        ctx.font = i === activeIdx ? "bold 11px sans-serif" : "11px sans-serif";
+        ctx.fillText(v.label.slice(0, 14), 4, y + bh * 0.72);
+
+        ctx.fillStyle = i === 0 ? p.error : (i === activeIdx ? p.success : p.warning);
+        ctx.fillRect(pad.l, y, Math.max(3, bw), bh);
+
+        ctx.fillStyle = p.fg; ctx.font = "11px monospace";
+        ctx.fillText(`-$${loss.toFixed(1)} (${v.m25.whip_cnt})`, pad.l + bw + 5, y + bh * 0.72);
+      });
+
+      const base = variants[0].m25, sel = variants[activeIdx].m25;
+      const saved = Math.abs(base.whip_pnl) - Math.abs(sel.whip_pnl);
+      document.getElementById("whipMeta").textContent =
+        `기존 대비 48h 휩소 ${base.whip_cnt}건 → ${sel.whip_cnt}건 · 손실 ${saved >= 0 ? "$" + saved.toFixed(2) + " 절감" : "$" + Math.abs(saved).toFixed(2) + " 증가"}`;
+    }
+
+    function drawDDCompare() {
+      const { ctx, w, h } = setupCanvas("ddCanvas");
+      const p = pal();
+      const bucket = curBucket();
+      const baseDD = bucket.variants[0].dd;
+      const sel = bucket.variants[activeIdx];
+      const selDD = sel.dd;
+
+      const pad = { l: 44, r: 12, t: 10, b: 22 };
+      const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+      const minDD = Math.min(-5, ...baseDD, ...selDD);
+      const n = baseDD.length;
+      const xOf = (i) => pad.l + (i / (n - 1)) * pw;
+      const yOf = (v) => pad.t + ((0 - v) / (0 - minDD)) * ph;
+
+      ctx.strokeStyle = p.border; ctx.fillStyle = p.muted; ctx.font = "11px monospace";
+      for (let g = 0; g <= 3; g++) {
+        const val = minDD * (g / 3);
+        const y = yOf(val);
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillText(val.toFixed(0) + "%", 4, y + 4);
+      }
+
+      // Base DD (dashed red)
+      ctx.save(); ctx.strokeStyle = p.error; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      baseDD.forEach((v, i) => { const x = xOf(i), y = yOf(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.stroke(); ctx.restore();
+
+      // Selected DD (solid fill)
+      ctx.beginPath();
+      ctx.moveTo(xOf(0), yOf(0));
+      selDD.forEach((v, i) => ctx.lineTo(xOf(i), yOf(v)));
+      ctx.lineTo(xOf(n - 1), yOf(0));
+      ctx.closePath();
+      ctx.fillStyle = p.primary + "33";
+      ctx.fill();
+
+      ctx.beginPath();
+      selDD.forEach((v, i) => { const x = xOf(i), y = yOf(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.strokeStyle = p.primary; ctx.lineWidth = 2; ctx.stroke();
+
+      document.getElementById("ddBadge").textContent =
+        `기존 -${bucket.variants[0].m25.mdd.toFixed(1)}% → 선택 -${sel.m25.mdd.toFixed(1)}%`;
+    }
+
+    function renderDetailCards() {
+      const sel = curBucket().variants[activeIdx];
+      const base = curBucket().variants[0];
+      const m = sel.m25;
+      document.getElementById("detailTag").textContent = sel.label;
+      const diff = m.ret - base.m25.ret;
+      const items = [
+        { k: "25~26 최종 시드 (기존 대비)", v: fmtM(m.eq), s: `${fmtP(m.ret)} (개선 ${fmtP(diff)})`, c: m.ret >= 0 ? "text-[var(--success)]" : "text-[var(--error)]" },
+        { k: "매매손익 / 수수료 / 펀딩비", v: fmtS(m.gross), s: `수수료 -$${m.fee.toFixed(2)} · 펀딩 ${fmtS(m.fund)}`, c: m.gross >= 0 ? "text-[var(--success)]" : "text-[var(--error)]" },
+        { k: "승률 / 손익비(PF) / 포지션 노출", v: `${m.wr.toFixed(1)}% / PF ${m.pf}`, s: `총 ${m.trades}회 · 포지션 보유 ${m.exp}%` },
+        { k: "23~24 상승장 / 4년 통합", v: `${fmtM(sel.m23.eq)} / ${fmtM(sel.m4y.eq)}`, s: `4년 수익 ${fmtP(sel.m4y.ret)} · MDD -${sel.m4y.mdd.toFixed(1)}%` },
+      ];
+      document.getElementById("detailGrid").innerHTML = items.map((it) => `
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/50">
+          <div class="text-xs text-[var(--muted-foreground)]">${it.k}</div>
+          <div class="text-sm font-bold font-mono mt-1 ${it.c || ""}">${it.v}</div>
+          <div class="text-xs font-mono text-[var(--muted-foreground)] mt-0.5">${it.s}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderControlsAndTable();
+      drawEquity();
+      drawWhipsawBars();
+      drawDDCompare();
+      renderDetailCards();
+    }
+
+    document.querySelectorAll(".sym-btn").forEach((b) => b.onclick = () => { activeSym = b.dataset.sym; renderAll(); });
+    document.querySelectorAll(".mode-btn").forEach((b) => b.onclick = () => { activeMode = b.dataset.mode; renderAll(); });
+    document.getElementById("eqCanvas").addEventListener("mousemove", (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left - 48) / Math.max(1, rect.width - 62)));
+      drawEquity(Math.round(frac * (curBucket().labels.length - 1)));
+    });
+    document.getElementById("eqCanvas").addEventListener("mouseleave", () => drawEquity(null));
+    window.addEventListener("resize", renderAll);
+    window.addEventListener("themechange", renderAll);
+    renderAll();
+  </script>
+</body>
+</html>

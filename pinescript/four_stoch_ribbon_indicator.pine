@@ -1,0 +1,223 @@
+//@version=6
+indicator("4 Stochastics Ribbon v6 (YSLee)", shorttitle="4Stoch v6", overlay=false, max_bars_back=700)
+
+// =============================================================================
+// 1. Inputs — Strategy Preset & Original 4 Stochastics Parameters
+// =============================================================================
+string grpMode = "1. Strategy Signal Mode"
+string mode = input.string(
+    "M2: Ribbon Trend (D2xD1 Hold)",
+    title="Signal Mode",
+    options=[
+        "M1: Ribbon Fast (D3xD2 Exit)",
+        "M2: Ribbon Trend (D2xD1 Hold)",
+        "M3: Pullback Swing (D3<=40)",
+        "M4: Macro Cross (D2xD1)",
+        "View Only (Original)"
+    ],
+    group=grpMode
+)
+bool allowShort = input.bool(false, title="Allow Short Signals (Futures)", group=grpMode)
+bool showSignals = input.bool(true, title="Show Entry / Exit Markers", group=grpMode)
+bool showRegimeBg = input.bool(true, title="Show Macro Regime Background (D1 vs D4)", group=grpMode)
+bool showHud = input.bool(true, title="Show Live HUD Panel", group=grpMode)
+
+string grpStoch = "2. 4 Stochastics Parameters (Original Defaults)"
+const float multple = 1.0
+
+int periodK1 = input.int(676, title="K1 Length", minval=1, group=grpStoch)
+int periodD1 = input.int(156, title="D1 Length (Mid-Term)", minval=1, group=grpStoch)
+int smoothK1 = input.int(1, title="Smooth K1 (EMA)", minval=1, group=grpStoch)
+
+int periodK2 = input.int(676, title="K2 Length", minval=1, group=grpStoch)
+int periodD2 = input.int(38, title="D2 Length (Short-Term)", minval=1, group=grpStoch)
+int smoothK2 = input.int(1, title="Smooth K2 (SMA)", minval=1, group=grpStoch)
+
+int periodK3 = input.int(676, title="K3 Length", minval=1, group=grpStoch)
+int periodD3 = input.int(19, title="D3 Length (Fast)", minval=1, group=grpStoch)
+int smoothK3 = input.int(1, title="Smooth K3 (SMA)", minval=1, group=grpStoch)
+
+int periodK4 = input.int(676, title="K4 Length", minval=1, group=grpStoch)
+int periodD4 = input.int(500, title="D4 Length (Macro Trend)", minval=1, group=grpStoch)
+int smoothK4 = input.int(1, title="Smooth K4 (SMA)", minval=1, group=grpStoch)
+
+string grpPb = "3. M3 Pullback Swing Settings"
+float pbLow = input.float(40.0, title="Pullback Dip Threshold (Long <=)", minval=5.0, maxval=50.0, group=grpPb)
+float pbOverbought = input.float(80.0, title="Take-Profit Armed Threshold (>=)", minval=55.0, maxval=98.0, group=grpPb)
+int pbLookback = input.int(30, title="Pullback Lookback Bars", minval=5, maxval=200, group=grpPb)
+
+// =============================================================================
+// 2. Core Indicator Calculation (Unconditional Top-Level for Pine v6)
+// =============================================================================
+float rawK1 = ta.stoch(close, high, low, periodK1)
+float k1 = ta.ema(rawK1, smoothK1)
+float d1 = ta.sma(k1, periodD1)
+
+float rawK2 = ta.stoch(close, high, low, periodK2)
+float k2 = ta.sma(rawK2, smoothK2)
+float d2 = ta.sma(k2, periodD2)
+
+float rawK3 = ta.stoch(close, high, low, periodK3)
+float k3 = ta.sma(rawK3, smoothK3)
+float d3 = ta.sma(k3, periodD3)
+
+float rawK4 = ta.stoch(close, high, low, periodK4)
+float k4 = ta.sma(rawK4, smoothK4)
+float d4 = ta.sma(k4, periodD4)
+
+float d3MinWin = ta.lowest(d3, pbLookback)
+float d3MaxWin = ta.highest(d3, pbLookback)
+bool crossUp32 = ta.crossover(d3, d2)
+bool crossDn32 = ta.crossunder(d3, d2)
+
+// Alignment score (0..4)
+int alignScore = 0
+if not na(d4)
+    if k1 > d3
+        alignScore += 1
+    if d3 > d2
+        alignScore += 1
+    if d2 > d1
+        alignScore += 1
+    if d1 > d4
+        alignScore += 1
+
+// =============================================================================
+// 3. State Machine (Exact Match to Python FourStochRibbonStrategy)
+// =============================================================================
+bool ready = not na(k1) and not na(d3) and not na(d2) and not na(d1) and not na(d4)
+bool macroUp = ready and d1 > d4
+bool macroDn = ready and d1 < d4
+
+var int posState = 0
+var bool reachedExtreme = false
+int prevState = posState
+
+if ready and mode != "View Only (Original)"
+    // --- Exit logic ---
+    if posState == 1
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)"
+            if d3 < d2 or not macroUp
+                posState := 0
+        else if mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if d2 < d1 or not macroUp
+                posState := 0
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if d3 >= pbOverbought
+                reachedExtreme := true
+            if (reachedExtreme and d3 < d2) or not macroUp
+                posState := 0
+                reachedExtreme := false
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if d2 < d1 or not macroUp
+                posState := 0
+    else if posState == -1
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)"
+            if d3 > d2 or not macroDn
+                posState := 0
+        else if mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if d2 > d1 or not macroDn
+                posState := 0
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if d3 <= (100.0 - pbOverbought)
+                reachedExtreme := true
+            if (reachedExtreme and d3 > d2) or not macroDn
+                posState := 0
+                reachedExtreme := false
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if d2 > d1 or not macroDn
+                posState := 0
+
+    // --- Entry logic (when flat) ---
+    if posState == 0
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)" or mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if macroUp and d3 > d2 and k1 > d3
+                posState := 1
+            else if allowShort and macroDn and d3 < d2 and k1 < d3
+                posState := -1
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if macroUp and crossUp32 and d3MinWin <= pbLow
+                posState := 1
+                reachedExtreme := d3 >= pbOverbought
+            else if allowShort and macroDn and crossDn32 and d3MaxWin >= (100.0 - pbLow)
+                posState := -1
+                reachedExtreme := d3 <= (100.0 - pbOverbought)
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if macroUp and d2 > d1
+                posState := 1
+            else if allowShort and macroDn and d2 < d1
+                posState := -1
+else if mode == "View Only (Original)"
+    posState := 0
+    reachedExtreme := false
+
+bool longEntry = posState == 1 and prevState != 1
+bool shortEntry = posState == -1 and prevState != -1
+bool exitSignal = posState == 0 and prevState != 0
+
+// =============================================================================
+// 4. Visuals — Original 5 Lines + Levels + Signals + HUD
+// =============================================================================
+h100 = hline(100 * multple, "100", color=#fc0000, linestyle=hline.style_dashed)
+h0 = hline(0, "0", color=#fc0000, linestyle=hline.style_dashed)
+h80 = hline(80 * multple, "80", color=color.gray, linestyle=hline.style_dotted)
+h20 = hline(20 * multple, "20", color=color.gray, linestyle=hline.style_dotted)
+h90 = hline(90 * multple, "90", color=#fc0000, linestyle=hline.style_dotted)
+h10 = hline(10 * multple, "10", color=#fc0000, linestyle=hline.style_dotted)
+fill(h80, h20, color=color.new(#fcf800, 90), title="20-80 Zone")
+
+color bgCol = color(na)
+if showRegimeBg and ready
+    if macroUp
+        bgCol := color.new(#22c55e, 92)
+    else if macroDn
+        bgCol := color.new(#ef4444, 92)
+bgcolor(bgCol, title="Macro Regime Shading")
+
+plot(k1 * multple, title="%K1 (676)", color=#0000CD, linewidth=2)
+plot(d1 * multple, title="%D1 (156 Mid)", color=#00FF00, linewidth=2)
+plot(d2 * multple, title="%D2 (38 Short)", color=color.red, linewidth=2)
+plot(d3 * multple, title="%D3 (19 Fast)", color=#FF00FF, linewidth=2)
+plot(d4 * multple, title="%D4 (500 Macro)", color=#000000, linewidth=2)
+
+plotshape(showSignals and longEntry, title="LONG Entry", style=shape.triangleup, location=location.bottom, color=#16a34a, size=size.small, text="LONG", textcolor=#16a34a)
+plotshape(showSignals and shortEntry, title="SHORT Entry", style=shape.triangledown, location=location.top, color=#dc2626, size=size.small, text="SHORT", textcolor=#dc2626)
+float exitPlotY = showSignals and exitSignal ? d2 * multple : float(na)
+plotshape(exitPlotY, title="EXIT to Cash", style=shape.xcross, location=location.absolute, color=#f59e0b, size=size.tiny, text="EXIT", textcolor=#f59e0b)
+
+// =============================================================================
+// 5. Live HUD Table
+// =============================================================================
+var table hud = table.new(position.top_right, 2, 6, bgcolor=color.new(#0f172a, 12), border_width=1, border_color=color.new(#475569, 40))
+
+if barstate.islast and showHud
+    string regimeTxt = macroUp ? "BULL (D1 > D4)" : macroDn ? "BEAR (D1 < D4)" : "WARMUP"
+    color regimeCol = macroUp ? #4ade80 : macroDn ? #f87171 : #94a3b8
+    string posTxt = posState == 1 ? "LONG" : posState == -1 ? "SHORT" : "CASH"
+    color posCol = posState == 1 ? #4ade80 : posState == -1 ? #f87171 : #fbbf24
+    color scoreCol = alignScore >= 4 ? #4ade80 : alignScore >= 3 ? #38bdf8 : alignScore <= 1 ? #f87171 : #cbd5e1
+
+    table.cell(hud, 0, 0, "4Stoch v6", text_color=#f8fafc, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 0, mode, text_color=#38bdf8, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(hud, 0, 1, "Macro Regime", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 1, regimeTxt, text_color=regimeCol, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(hud, 0, 2, "Ribbon Score", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 2, str.tostring(alignScore) + " / 4", text_color=scoreCol, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(hud, 0, 3, "Position", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 3, posTxt, text_color=posCol, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(hud, 0, 4, "D3(19) / D2(38)", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 4, str.tostring(d3, "#.1") + " / " + str.tostring(d2, "#.1"), text_color=#e2e8f0, text_size=size.small, text_halign=text.align_right)
+
+    table.cell(hud, 0, 5, "D1(156) / D4(500)", text_color=#94a3b8, text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 5, str.tostring(d1, "#.1") + " / " + str.tostring(d4, "#.1"), text_color=#e2e8f0, text_size=size.small, text_halign=text.align_right)
+
+// =============================================================================
+// 6. Alert Conditions
+// =============================================================================
+alertcondition(longEntry, title="4Stoch LONG Entry", message="4Stoch v6 LONG Entry on {{ticker}} ({{interval}})")
+alertcondition(shortEntry, title="4Stoch SHORT Entry", message="4Stoch v6 SHORT Entry on {{ticker}} ({{interval}})")
+alertcondition(exitSignal, title="4Stoch EXIT to Cash", message="4Stoch v6 EXIT to Cash on {{ticker}} ({{interval}})")

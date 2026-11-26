@@ -1,0 +1,171 @@
+//@version=6
+strategy(
+    "4 Stochastics Ribbon Strategy v6 (YSLee)",
+    shorttitle="4Stoch Strat v6",
+    overlay=false,
+    initial_capital=1000000,
+    default_qty_type=strategy.percent_of_equity,
+    default_qty_value=100,
+    commission_type=strategy.commission.percent,
+    commission_value=0.05,
+    slippage=3,
+    pyramiding=0,
+    max_bars_back=700
+)
+
+// =============================================================================
+// 1. Inputs
+// =============================================================================
+string grpMode = "1. Strategy Mode"
+string mode = input.string(
+    "M2: Ribbon Trend (D2xD1 Hold)",
+    title="Strategy Preset",
+    options=[
+        "M1: Ribbon Fast (D3xD2 Exit)",
+        "M2: Ribbon Trend (D2xD1 Hold)",
+        "M3: Pullback Swing (D3<=40)",
+        "M4: Macro Cross (D2xD1)"
+    ],
+    group=grpMode
+)
+bool allowShort = input.bool(false, title="Allow Short (Enable for Futures)", group=grpMode)
+bool useDateFilter = input.bool(false, title="Use Backtest Date Filter", group=grpMode)
+int startDate = input.time(timestamp("2021-01-01T00:00:00Z"), title="Start Date", group=grpMode)
+int endDate = input.time(timestamp("2026-12-31T23:59:59Z"), title="End Date", group=grpMode)
+
+string grpStoch = "2. 4 Stochastics Parameters"
+int periodK1 = input.int(676, title="K1 Length", minval=1, group=grpStoch)
+int periodD1 = input.int(156, title="D1 Length (Mid)", minval=1, group=grpStoch)
+int smoothK1 = input.int(1, title="Smooth K1 (EMA)", minval=1, group=grpStoch)
+
+int periodK2 = input.int(676, title="K2 Length", minval=1, group=grpStoch)
+int periodD2 = input.int(38, title="D2 Length (Short)", minval=1, group=grpStoch)
+int smoothK2 = input.int(1, title="Smooth K2 (SMA)", minval=1, group=grpStoch)
+
+int periodK3 = input.int(676, title="K3 Length", minval=1, group=grpStoch)
+int periodD3 = input.int(19, title="D3 Length (Fast)", minval=1, group=grpStoch)
+int smoothK3 = input.int(1, title="Smooth K3 (SMA)", minval=1, group=grpStoch)
+
+int periodK4 = input.int(676, title="K4 Length", minval=1, group=grpStoch)
+int periodD4 = input.int(500, title="D4 Length (Macro)", minval=1, group=grpStoch)
+int smoothK4 = input.int(1, title="Smooth K4 (SMA)", minval=1, group=grpStoch)
+
+string grpPb = "3. M3 Pullback Swing Settings"
+float pbLow = input.float(40.0, title="Pullback Dip Threshold (Long <=)", minval=5.0, maxval=50.0, group=grpPb)
+float pbOverbought = input.float(80.0, title="Take-Profit Armed Threshold (>=)", minval=55.0, maxval=98.0, group=grpPb)
+int pbLookback = input.int(30, title="Pullback Lookback Bars", minval=5, maxval=200, group=grpPb)
+
+// =============================================================================
+// 2. Calculations
+// =============================================================================
+float rawK1 = ta.stoch(close, high, low, periodK1)
+float k1 = ta.ema(rawK1, smoothK1)
+float d1 = ta.sma(k1, periodD1)
+
+float rawK2 = ta.stoch(close, high, low, periodK2)
+float k2 = ta.sma(rawK2, smoothK2)
+float d2 = ta.sma(k2, periodD2)
+
+float rawK3 = ta.stoch(close, high, low, periodK3)
+float k3 = ta.sma(rawK3, smoothK3)
+float d3 = ta.sma(k3, periodD3)
+
+float rawK4 = ta.stoch(close, high, low, periodK4)
+float k4 = ta.sma(rawK4, smoothK4)
+float d4 = ta.sma(k4, periodD4)
+
+float d3MinWin = ta.lowest(d3, pbLookback)
+float d3MaxWin = ta.highest(d3, pbLookback)
+bool crossUp32 = ta.crossover(d3, d2)
+bool crossDn32 = ta.crossunder(d3, d2)
+
+// =============================================================================
+// 3. State Machine & Order Execution
+// =============================================================================
+bool inWindow = not useDateFilter or (time >= startDate and time <= endDate)
+bool ready = not na(k1) and not na(d3) and not na(d2) and not na(d1) and not na(d4)
+bool macroUp = ready and d1 > d4
+bool macroDn = ready and d1 < d4
+
+var int targetState = 0
+var bool reachedExtreme = false
+
+if ready
+    if targetState == 1
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)"
+            if d3 < d2 or not macroUp
+                targetState := 0
+        else if mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if d2 < d1 or not macroUp
+                targetState := 0
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if d3 >= pbOverbought
+                reachedExtreme := true
+            if (reachedExtreme and d3 < d2) or not macroUp
+                targetState := 0
+                reachedExtreme := false
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if d2 < d1 or not macroUp
+                targetState := 0
+    else if targetState == -1
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)"
+            if d3 > d2 or not macroDn
+                targetState := 0
+        else if mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if d2 > d1 or not macroDn
+                targetState := 0
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if d3 <= (100.0 - pbOverbought)
+                reachedExtreme := true
+            if (reachedExtreme and d3 > d2) or not macroDn
+                targetState := 0
+                reachedExtreme := false
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if d2 > d1 or not macroDn
+                targetState := 0
+
+    if targetState == 0
+        if mode == "M1: Ribbon Fast (D3xD2 Exit)" or mode == "M2: Ribbon Trend (D2xD1 Hold)"
+            if macroUp and d3 > d2 and k1 > d3
+                targetState := 1
+            else if allowShort and macroDn and d3 < d2 and k1 < d3
+                targetState := -1
+        else if mode == "M3: Pullback Swing (D3<=40)"
+            if macroUp and crossUp32 and d3MinWin <= pbLow
+                targetState := 1
+                reachedExtreme := d3 >= pbOverbought
+            else if allowShort and macroDn and crossDn32 and d3MaxWin >= (100.0 - pbLow)
+                targetState := -1
+                reachedExtreme := d3 <= (100.0 - pbOverbought)
+        else if mode == "M4: Macro Cross (D2xD1)"
+            if macroUp and d2 > d1
+                targetState := 1
+            else if allowShort and macroDn and d2 < d1
+                targetState := -1
+
+if inWindow and ready
+    if targetState == 1 and strategy.position_size <= 0
+        strategy.entry("LONG", strategy.long)
+    else if targetState == -1 and allowShort and strategy.position_size >= 0
+        strategy.entry("SHORT", strategy.short)
+    else if targetState == 0 and strategy.position_size != 0
+        strategy.close_all(comment="EXIT")
+else if not inWindow and strategy.position_size != 0
+    strategy.close_all(comment="END")
+
+// =============================================================================
+// 4. Plots
+// =============================================================================
+h100 = hline(100, "100", color=#fc0000, linestyle=hline.style_dashed)
+h0 = hline(0, "0", color=#fc0000, linestyle=hline.style_dashed)
+h80 = hline(80, "80", color=color.gray, linestyle=hline.style_dotted)
+h20 = hline(20, "20", color=color.gray, linestyle=hline.style_dotted)
+h90 = hline(90, "90", color=#fc0000, linestyle=hline.style_dotted)
+h10 = hline(10, "10", color=#fc0000, linestyle=hline.style_dotted)
+fill(h80, h20, color=color.new(#fcf800, 90))
+
+plot(k1, title="%K1 (676)", color=#0000CD, linewidth=2)
+plot(d1, title="%D1 (156)", color=#00FF00, linewidth=2)
+plot(d2, title="%D2 (38)", color=color.red, linewidth=2)
+plot(d3, title="%D3 (19)", color=#FF00FF, linewidth=2)
+plot(d4, title="%D4 (500)", color=#000000, linewidth=2)

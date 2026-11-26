@@ -1,0 +1,191 @@
+//@version=6
+indicator(
+    title="CRS(365,90) + SMMA7/MA50 하이브리드 지표",
+    shorttitle="CRS+SMMA Hybrid",
+    overlay=true,
+    max_bars_back=500,
+    max_labels_count=500
+)
+
+// ============================================================================
+// 1. Inputs & Presets
+// ============================================================================
+string grpMain = "전략 프리셋 및 기본 설정"
+string preset = input.string(
+    defval="하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)",
+    title="전략 모드 프리셋",
+    options=[
+        "하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)",
+        "하이브리드 C: CRS±25·EMA + 2중확인 청산 (BTC·ETH 최강)",
+        "하이브리드 B: CRS±50 진입 + S1 빠른청산 (선물 양방향)",
+        "S2 단독: CRS(365,90) 밴드 ±50 (0선 청산)"
+    ],
+    group=grpMain
+)
+string dirMode = input.string(
+    defval="현물 / 롱 전용 (매수·현금)",
+    title="매매 방향",
+    options=["현물 / 롱 전용 (매수·현금)", "선물 양방향 (롱·숏)"],
+    group=grpMain
+)
+
+string grpParam = "지표 파라미터 (백테스트 검증 기본값)"
+int crsLen    = input.int(365, "CRS 관측 봉수 (4h x 365)", minval=10, maxval=450, group=grpParam)
+int crsAvgLen = input.int(90,  "CRS 신호선 EMA 기간", minval=5, maxval=300, group=grpParam)
+int smmaLen   = input.int(7,   "SMMA 기간 (Wilder RMA)", minval=1, group=grpParam)
+int maLen     = input.int(50,  "MA 기간 (SMA)", minval=2, group=grpParam)
+int slopeBars = input.int(6,   "MA50 기울기 비교 봉수 (4h x 6)", minval=1, group=grpParam)
+
+string grpVis = "메인 차트 시각화 옵션"
+bool showLines  = input.bool(true, "SMMA(7) / MA(50) 라인 표시", group=grpVis)
+bool showRegime = input.bool(true, "CRS 거시 레짐 배경 음영 표시", group=grpVis)
+bool showLabels = input.bool(true, "진입 / 청산 라벨 표시", group=grpVis)
+bool showHud    = input.bool(true, "우측 상단 CRS·포지션 상태 HUD 표시", group=grpVis)
+
+// ============================================================================
+// 2. Core Indicators (Matches binance_lab Python Engine 1:1)
+// ============================================================================
+f_compound_risk(float _src, int _len) =>
+    float _out = float(na)
+    if bar_index >= _len
+        float _total = 0.0
+        float _absSum = 0.0
+        for _i = 1 to _len
+            float _d = _src - _src[_i]
+            _total += _d
+            _absSum += math.abs(_d)
+        _out := _absSum > 0.0 ? (_total / _absSum) * 100.0 : 0.0
+    _out
+
+float cr    = f_compound_risk(close, crsLen)
+float crEma = ta.ema(cr, crsAvgLen)
+float smma  = ta.rma(close, smmaLen)
+float ma    = ta.sma(close, maLen)
+
+float maPrev = ma[slopeBars]
+bool slopeUp = not na(maPrev) and ma > maPrev
+bool slopeDn = not na(maPrev) and ma < maPrev
+
+bool isLongOnly = dirMode == "현물 / 롱 전용 (매수·현금)"
+bool isHybA     = preset == "하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)"
+bool isHybC     = preset == "하이브리드 C: CRS±25·EMA + 2중확인 청산 (BTC·ETH 최강)"
+bool isHybB     = preset == "하이브리드 B: CRS±50 진입 + S1 빠른청산 (선물 양방향)"
+bool isS2Only   = preset == "S2 단독: CRS(365,90) 밴드 ±50 (0선 청산)"
+
+// ============================================================================
+// 3. State Machine (Evaluated at Bar Close — Zero Lookahead)
+// ============================================================================
+var int pos = 0
+int prevPos = pos
+
+if not na(cr) and not na(crEma) and not na(smma) and not na(ma)
+    // Step 1: Exit Rules
+    if pos == 1
+        bool exitLong = false
+        if isS2Only
+            exitLong := cr <= 0.0
+        else if isHybC
+            exitLong := (smma < ma and cr < crEma) or cr <= 0.0
+        else
+            exitLong := smma < ma or cr <= 0.0
+        if exitLong
+            pos := 0
+    else if pos == -1
+        bool exitShort = false
+        if isS2Only
+            exitShort := cr >= 0.0
+        else if isHybC
+            exitShort := (smma > ma and cr > crEma) or cr >= 0.0
+        else
+            exitShort := smma > ma or cr >= 0.0
+        if exitShort
+            pos := 0
+
+    // Step 2: Entry Rules (when Flat)
+    if pos == 0
+        bool longCond = false
+        bool shortCond = false
+        if isHybA
+            longCond  := smma > ma and slopeUp and cr > 0.0
+            shortCond := smma < ma and slopeDn and cr < 0.0
+        else if isHybB
+            longCond  := smma > ma and cr >= 50.0 and cr > crEma
+            shortCond := smma < ma and cr <= -50.0 and cr < crEma
+        else if isHybC
+            longCond  := smma > ma and cr >= 25.0 and cr > crEma
+            shortCond := smma < ma and cr <= -25.0 and cr < crEma
+        else
+            longCond  := cr >= 50.0 and cr > crEma
+            shortCond := cr <= -50.0 and cr < crEma
+
+        if longCond
+            pos := 1
+        else if shortCond and not isLongOnly
+            pos := -1
+
+bool enterLong  = prevPos == 0 and pos == 1
+bool enterShort = prevPos == 0 and pos == -1
+bool exitLongS  = prevPos == 1 and pos == 0
+bool exitShortS = prevPos == -1 and pos == 0
+
+// ============================================================================
+// 4. Main Chart Overlay Visuals
+// ============================================================================
+color smmaCol = pos == 1 ? color.new(#059669, 0) : (pos == -1 ? color.new(#DC2626, 0) : color.new(#64748B, 20))
+pSmma = plot(showLines ? smma : float(na), title="SMMA(7)", color=smmaCol, linewidth=2)
+pMa   = plot(showLines ? ma : float(na),   title="MA(50)",  color=color.new(#2563EB, 0), linewidth=2)
+color cloudCol = showLines ? (smma >= ma ? color.new(#059669, 88) : color.new(#DC2626, 88)) : color(na)
+fill(pSmma, pMa, color=cloudCol, title="SMMA/MA 구름")
+
+color bgCol = color(na)
+if showRegime and not na(cr)
+    if pos == 1
+        bgCol := color.new(#10B981, 90)
+    else if pos == -1
+        bgCol := color.new(#EF4444, 90)
+    else if cr >= 50.0
+        bgCol := color.new(#10B981, 95)
+    else if cr <= -50.0
+        bgCol := color.new(#EF4444, 95)
+    else
+        bgCol := color.new(#94A3B8, 96)
+bgcolor(bgCol, title="CRS 레짐·포지션 배경")
+
+plotshape(showLabels and enterLong,  title="롱/현물 매수", style=shape.labelup,   location=location.belowbar, color=color.new(#059669, 0), textcolor=color.white, text="매수(LONG)", size=size.small)
+plotshape(showLabels and enterShort, title="숏 진입",     style=shape.labeldown, location=location.abovebar, color=color.new(#DC2626, 0), textcolor=color.white, text="숏(SHORT)", size=size.small)
+plotshape(showLabels and exitLongS,  title="롱 청산",     style=shape.xcross,    location=location.abovebar, color=color.new(#D97706, 0), textcolor=color.new(#D97706, 0), text="현금화", size=size.tiny)
+plotshape(showLabels and exitShortS, title="숏 청산",     style=shape.xcross,    location=location.belowbar, color=color.new(#D97706, 0), textcolor=color.new(#D97706, 0), text="숏청산", size=size.tiny)
+
+// ============================================================================
+// 5. Real-Time Status HUD Table (Top-Right)
+// ============================================================================
+var table hud = table.new(position.top_right, 2, 6, bgcolor=color.new(#0F172A, 15), border_width=1, border_color=color.new(#334155, 40))
+if showHud and barstate.islast
+    string shortMode = isHybA ? "하이브리드 A (CRS>0+S1)" : (isHybC ? "하이브리드 C (CRS25+2중)" : (isHybB ? "하이브리드 B (CRS50+S1)" : "S2 단독 (CRS ±50)"))
+    string posTxt    = pos == 1 ? "매수 보유 (LONG)" : (pos == -1 ? "숏 보유 (SHORT)" : "현금 대기 (FLAT)")
+    color  posCol    = pos == 1 ? color.new(#10B981, 0) : (pos == -1 ? color.new(#EF4444, 0) : color.new(#94A3B8, 0))
+    string regTxt    = na(cr) ? "워밍업 중" : (cr >= 50 ? "강한 상승장 (+50↑)" : (cr > 0 ? "완만 상승 (0~+50)" : (cr <= -50 ? "강한 하락장 (-50↓)" : "하락/횡보 (-50~0)")))
+    color  regCol    = na(cr) ? color.new(#94A3B8, 0) : (cr > 0 ? color.new(#34D399, 0) : color.new(#F87171, 0))
+    string slopeTxt  = slopeUp ? "우상향 ▲" : (slopeDn ? "우하향 ▼" : "보합 ─")
+    color  slopeCol  = slopeUp ? color.new(#34D399, 0) : (slopeDn ? color.new(#F87171, 0) : color.new(#94A3B8, 0))
+
+    table.cell(hud, 0, 0, "전략 모드",  text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 0, shortMode,    text_color=color.white,           text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 1, "현재 상태",  text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 1, posTxt,       text_color=posCol,                text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 2, "CRS (365)",  text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 2, na(cr) ? "N/A" : str.tostring(cr, "#.##"), text_color=regCol, text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 3, "CRS EMA(90)", text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 3, na(crEma) ? "N/A" : str.tostring(crEma, "#.##"), text_color=color.new(#CBD5E1, 0), text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 4, "거시 레짐",  text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 4, regTxt,       text_color=regCol,                text_size=size.small, text_halign=text.align_right)
+    table.cell(hud, 0, 5, "MA50 기울기", text_color=color.new(#94A3B8, 0), text_size=size.small, text_halign=text.align_left)
+    table.cell(hud, 1, 5, slopeTxt,     text_color=slopeCol,              text_size=size.small, text_halign=text.align_right)
+
+// ============================================================================
+// 6. Alert Conditions
+// ============================================================================
+alertcondition(enterLong,  title="매수(LONG) 진입 신호", message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 매수(LONG) 진입 신호 확정")
+alertcondition(enterShort, title="숏(SHORT) 진입 신호",  message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 숏(SHORT) 진입 신호 확정")
+alertcondition(exitLongS,  title="롱 청산(현금화) 신호", message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 매도/현금화 청산 신호 확정")
+alertcondition(exitShortS, title="숏 청산 신호",         message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 숏 청산 신호 확정")
