@@ -52,11 +52,16 @@ def compute_crs(close: pd.Series, length: int = 365) -> pd.Series:
 
     # Row k holds [values[k], ..., values[k + length - 1]] = prior `length` closes for bar t = k + length
     windows = sliding_window_view(values[:-1], window_shape=length)
-    current = values[length:, None]
-    diffs = current - windows
-    total = diffs.sum(axis=1)
-    absolute = np.abs(diffs).sum(axis=1)
-    out[length:] = np.where(absolute > 0.0, (total / absolute) * 100.0, 0.0)
+    m = len(windows)
+    chunk = 8192
+    for start in range(0, m, chunk):
+        end = min(m, start + chunk)
+        w = windows[start:end]
+        cur = values[length + start : length + end, None]
+        diffs = cur - w
+        total = diffs.sum(axis=1)
+        absolute = np.abs(diffs).sum(axis=1)
+        out[length + start : length + end] = np.where(absolute > 0.0, (total / absolute) * 100.0, 0.0)
     return pd.Series(out, index=close.index)
 
 
