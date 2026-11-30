@@ -35,7 +35,7 @@ string dirMode = input.string(
     options=["현물 / 롱 전용 (매수·현금)", "선물 양방향 (롱·숏)"],
     group=grpMain
 )
-float allocPct = input.float(50.0, "진입 시드 투입 비중 (%)", minval=10.0, maxval=100.0, step=10.0, group=grpMain)
+float allocPct = input.float(50.0, "진입 시드 투입 비중 (%)", minval=10.0, maxval=100.0, step=1.0, group=grpMain)
 
 string grpParam = "지표 파라미터"
 int crsLen    = input.int(365, "CRS 관측 봉수", minval=10, maxval=450, group=grpParam)
@@ -124,7 +124,8 @@ if not na(cr) and not na(crEma) and not na(smma) and not na(ma)
         else if shortCond and not isLongOnly
             state := -1
 
-float orderQty = close > 0 ? (strategy.equity * (allocPct / 100.0)) / close : 0.0
+float effAlloc = math.min(allocPct, 99.0)
+float orderQty = close > 0 ? (strategy.equity * (effAlloc / 100.0)) / close : 0.0
 
 if state == 1 and strategy.position_size <= 0 and orderQty > 0
     strategy.entry("LONG", strategy.long, qty=orderQty, comment="매수")
