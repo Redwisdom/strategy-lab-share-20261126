@@ -1,12 +1,12 @@
 //@version=6
 strategy(
-    title="CRS(365,90) + SMMA7/MA50 하이브리드 전략 (Deep Backtest)",
+    title="CRS(365,90) + SMMA7/MA50 하이브리드 전략",
     shorttitle="CRS+SMMA Strat",
     overlay=true,
     max_bars_back=500,
     initial_capital=1000000,
     default_qty_type=strategy.percent_of_equity,
-    default_qty_value=50,
+    default_qty_value=99,
     commission_type=strategy.commission.percent,
     commission_value=0.05,
     slippage=2,
@@ -15,37 +15,37 @@ strategy(
 )
 
 // ============================================================================
-// 1. Inputs & Presets
+// 1. Inputs & Modes
 // ============================================================================
-string grpMain = "전략 프리셋 및 자금관리"
+string grpMain = "전략 모드 및 자금관리"
 string preset = input.string(
-    defval="하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)",
-    title="전략 모드 프리셋",
+    defval="S2 단독: CRS(365,90) 밴드 ±50 + 0선 청산",
+    title="전략 모드",
     options=[
-        "하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)",
-        "하이브리드 C: CRS±25·EMA + 2중확인 청산 (BTC·ETH 최강)",
-        "하이브리드 B: CRS±50 진입 + S1 빠른청산 (선물 양방향)",
-        "S2 단독: CRS(365,90) 밴드 ±50 (0선 청산)"
+        "S2 단독: CRS(365,90) 밴드 ±50 + 0선 청산",
+        "하이브리드 A: CRS>0 + SMMA/MA + 기울기",
+        "하이브리드 B: CRS±50·EMA + SMMA/MA 청산",
+        "하이브리드 C: CRS±25·EMA + 2중확인 청산"
     ],
     group=grpMain
 )
 string dirMode = input.string(
     defval="현물 / 롱 전용 (매수·현금)",
     title="매매 방향",
-    options=["현물 / 롱 전용 (매수·현금)", "선물 양방향 (롱·숏)"],
+    options=["현물 / 롱 전용 (매수·현금)", "양방향 (롱·숏)"],
     group=grpMain
 )
-float allocPct = input.float(50.0, "진입 시드 투입 비중 (%)", minval=10.0, maxval=100.0, step=1.0, group=grpMain)
+float allocPct = input.float(100.0, "진입 시드 투입 비중 (%)", minval=10.0, maxval=100.0, step=1.0, group=grpMain)
 
 string grpParam = "지표 파라미터"
 int crsLen    = input.int(365, "CRS 관측 봉수", minval=10, maxval=450, group=grpParam)
 int crsAvgLen = input.int(90,  "CRS 신호선 EMA 기간", minval=5, maxval=300, group=grpParam)
-int smmaLen   = input.int(7,   "SMMA 기간", minval=1, group=grpParam)
-int maLen     = input.int(50,  "MA 기간", minval=2, group=grpParam)
-int slopeBars = input.int(6,   "MA50 기울기 비교 봉수", minval=1, group=grpParam)
+int smmaLen   = input.int(7,   "SMMA 기간 (Wilder RMA)", minval=1, group=grpParam)
+int maLen     = input.int(50,  "MA 기간 (SMA)", minval=2, group=grpParam)
+int slopeBars = input.int(6,   "MA 기울기 비교 봉수", minval=1, group=grpParam)
 
 // ============================================================================
-// 2. Core Indicators (Matches binance_lab Python Engine 1:1)
+// 2. Core Indicators
 // ============================================================================
 f_compound_risk(float _src, int _len) =>
     float _out = float(na)
@@ -69,10 +69,10 @@ bool slopeUp = not na(maPrev) and ma > maPrev
 bool slopeDn = not na(maPrev) and ma < maPrev
 
 bool isLongOnly = dirMode == "현물 / 롱 전용 (매수·현금)"
-bool isHybA     = preset == "하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)"
-bool isHybC     = preset == "하이브리드 C: CRS±25·EMA + 2중확인 청산 (BTC·ETH 최강)"
-bool isHybB     = preset == "하이브리드 B: CRS±50 진입 + S1 빠른청산 (선물 양방향)"
-bool isS2Only   = preset == "S2 단독: CRS(365,90) 밴드 ±50 (0선 청산)"
+bool isS2Only   = preset == "S2 단독: CRS(365,90) 밴드 ±50 + 0선 청산"
+bool isHybA     = preset == "하이브리드 A: CRS>0 + SMMA/MA + 기울기"
+bool isHybB     = preset == "하이브리드 B: CRS±50·EMA + SMMA/MA 청산"
+bool isHybC     = preset == "하이브리드 C: CRS±25·EMA + 2중확인 청산"
 
 // ============================================================================
 // 3. Signal State Machine & Order Execution (Next Bar Open)
@@ -124,6 +124,7 @@ if not na(cr) and not na(crEma) and not na(smma) and not na(ma)
         else if shortCond and not isLongOnly
             state := -1
 
+// 100% 입력 시 수수료·슬리피지 초과로 주문이 거부되는 현상을 방지하기 위해 99% 상한 적용
 float effAlloc = math.min(allocPct, 99.0)
 float orderQty = close > 0 ? (strategy.equity * (effAlloc / 100.0)) / close : 0.0
 
