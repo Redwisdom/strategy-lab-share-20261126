@@ -1,7 +1,7 @@
 //@version=6
 strategy(
-    title="CRS(365,90) + SMMA7/MA50 하이브리드 전략",
-    shorttitle="CRS+SMMA Strat",
+    title="MA CRS Mix Hybrid Strategy",
+    shorttitle="MA CRS Mix Strat",
     overlay=true,
     max_bars_back=500,
     initial_capital=1000000,

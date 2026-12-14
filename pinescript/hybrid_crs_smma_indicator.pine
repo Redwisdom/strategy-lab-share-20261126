@@ -1,7 +1,7 @@
 //@version=6
 indicator(
-    title="CRS(365,90) + SMMA7/MA50 하이브리드 지표",
-    shorttitle="CRS+SMMA Hybrid",
+    title="MA CRS Mix Hybrid",
+    shorttitle="MA CRS Mix",
     overlay=true,
     max_bars_back=500,
     max_labels_count=500
@@ -185,7 +185,7 @@ if showHud and barstate.islast
 // ============================================================================
 // 6. Alert Conditions
 // ============================================================================
-alertcondition(enterLong,  title="매수(LONG) 진입 신호", message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 매수(LONG) 진입 신호 확정")
-alertcondition(enterShort, title="숏(SHORT) 진입 신호",  message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 숏(SHORT) 진입 신호 확정")
-alertcondition(exitLongS,  title="롱 청산(현금화) 신호", message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 매도/현금화 청산 신호 확정")
-alertcondition(exitShortS, title="숏 청산 신호",         message="CRS+SMMA 하이브리드: {{ticker}} ({{interval}}) 숏 청산 신호 확정")
+alertcondition(enterLong,  title="매수(LONG) 진입 신호", message="MA CRS Mix Hybrid: {{ticker}} ({{interval}}) 매수(LONG) 진입 신호 확정")
+alertcondition(enterShort, title="숏(SHORT) 진입 신호",  message="MA CRS Mix Hybrid: {{ticker}} ({{interval}}) 숏(SHORT) 진입 신호 확정")
+alertcondition(exitLongS,  title="롱 청산(현금화) 신호", message="MA CRS Mix Hybrid: {{ticker}} ({{interval}}) 매도/현금화 청산 신호 확정")
+alertcondition(exitShortS, title="숏 청산 신호",         message="MA CRS Mix Hybrid: {{ticker}} ({{interval}}) 숏 청산 신호 확정")
