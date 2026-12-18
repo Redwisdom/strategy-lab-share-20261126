@@ -5,7 +5,7 @@
 ---
 
 ## 1. 전체 코드 및 리포트 저장소 (GitHub)
-- **Repository**: `https://github.com/Redwisdom/strategy-lab-share-20261126`
+- **Repository**: `https://github.com/Redwisdom/binance-strategy-lab`
 - **주요 전략 구현 (`src/binance_lab/strategies/`)**:
   - `smma_ma_cross.py` — Strategy 01 (`SMMA(7) × MA(50)` + 횡보장 필터)
   - `crs_trend.py` — Strategy 02 (`CRS(365, 90)` 밴드 `±50` 돌파 + `0`선 청산)
@@ -83,7 +83,7 @@
 ## 4. 클로드(Claude)에 바로 붙여넣는 교차 검증 요청 프롬프트
 
 ```text
-첨부한 브리핑 문서와 GitHub 저장소(https://github.com/Redwisdom/strategy-lab-share-20261126)를 바탕으로
+첨부한 브리핑 문서와 GitHub 저장소(https://github.com/Redwisdom/binance-strategy-lab)를 바탕으로
 아래 5가지 관점에서 아주 냉정하고 비판적으로 교차 검증해줘.
 
 1. 과최적화(Overfitting) / 생존편향(Survivorship Bias) / 미래참조(Lookahead Bias) 위험이 숨어있는지 점검해줘.

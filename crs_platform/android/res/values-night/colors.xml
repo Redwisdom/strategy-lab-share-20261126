@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 다크 모드 -->
+    <color name="page">#0D0D0D</color>
+    <bool name="light_bars">false</bool>
+</resources>

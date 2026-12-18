@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CRS</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div><b id="nick">CRS</b> <span id="envBadge" class="badge"></span></div>
+  <div class="hdrBtns">
+  <button class="bell" id="bBell" aria-label="알림"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="dot hide" id="bellDot"></span></button>
+  <button class="bell" id="bSet" aria-label="설정"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="dot hide" id="setDot"></span></button>
+  </div>
+</header>
+
+<!-- 관리자가 비밀번호를 초기화한 뒤: 새 비밀번호부터 -->
+<section id="forcePw" class="hide" style="padding:0 14px">
+  <div class="card">
+    <div class="title">새 비밀번호를 정해 주세요</div>
+    <p class="small">관리자가 비밀번호를 초기화했습니다. 새 비밀번호를 정해야 앱을 쓸 수 있습니다. 매매·봇은 그대로 돌고 있습니다.</p>
+    <input id="fpNew" type="password" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password" style="margin-top:8px">
+    <input id="fpNew2" type="password" placeholder="새 비밀번호 한 번 더" autocomplete="new-password" style="margin-top:8px">
+    <button id="bFpSave">정하기</button>
+    <div class="err" id="fpErr"></div>
+  </div>
+</section>
+<main>
+  <div class="card upd hide" id="updBanner">
+    <div><b>새 버전 <span id="updVer"></span> 이 있습니다</b><div class="small" id="updNotes"></div></div>
+    <button id="bUpdate2">지금 업데이트</button>
+    <div class="err" id="updErr2"></div>
+  </div>
+  <!-- 내 계좌 -->
+  <section id="tAccount">
+    <div class="card hero">
+      <div class="small">봇 운용 금액 평가</div>
+      <div class="total" id="total">-</div>
+      <div id="totalSub" class="small"></div>
+      <div class="row hide"><span id="botBadge" class="badge"></span></div>
+      <button class="ghost hide" id="bBotMenu">일시정지 · 종료</button>
+    </div>
+    <div id="slots"></div>
+    <div class="card" id="perfCard">
+      <div class="title">내 실제 수익률 · 연도별 · 월별</div>
+      <div class="small" id="perfSub"></div>
+      <div id="perfYears"></div>
+    </div>
+    <div class="card">
+      <div class="title">바이낸스 잔고</div>
+      <div id="balances" class="list"></div>
+    </div>
+    <div class="card" id="upCard">
+      <div class="title">원화 → 바이낸스</div>
+      <div class="small" id="upNow">업비트를 거쳐 원화를 USDT 로 바꿔 내 바이낸스로 보냅니다.</div>
+      <div id="upList" class="list"></div>
+      <button id="bUpSend">원화 보내기</button>
+    </div>
+    <div class="err" id="accErr"></div>
+  </section>
+
+  <!-- 자동매매 -->
+  <section id="tBot" class="hide">
+    <div class="card">
+      <div class="title">봇 상태</div>
+      <div class="row"><span id="botBadge2" class="badge"></span><span class="small" id="botEnv"></span></div>
+      <p class="small" id="botHelp"></p>
+    </div>
+    <div class="card" id="planCard">
+      <div class="title">매매 조건</div>
+      <div class="list" id="planView"></div>
+      <p class="small" id="planHint"></p>
+      <button class="ghost" id="bPlanPick">타임머신에서 조건 고르기</button>
+      <div id="amtBox">
+        <label class="small">운용 금액 (USDT)</label>
+        <input id="planAmt" type="number" inputmode="decimal" min="10" placeholder="10 이상">
+        <div class="small" id="planKrw"></div>
+        <div class="small maxRow"><span id="planMax"></span><button class="link hide" id="bPlanMax">최대로</button></div>
+        <label class="small" style="margin-top:12px">언제 들어갈까요</label>
+        <div class="chips" id="planWhen"></div>
+        <div class="small" id="planNow"></div>
+      </div>
+    </div>
+    <div class="card" id="actCard">
+      <button id="bStart" class="hide">매매 시작</button>
+      <p class="small" id="actHelp"></p>
+    </div>
+    <div class="err" id="botErr"></div>
+  </section>
+
+  <!-- 타임머신 (과거 데이터로 계산, 계산은 서버에서) -->
+  <section id="tBack" class="hide">
+    <div class="card">
+      <div class="title">그때 이 전략을 썼다면?</div>
+      <p class="small">과거 4시간봉으로 전략을 그대로 돌려 본 결과입니다. 앞으로의 수익을 보장하지 않습니다.</p>
+      <label class="small">코인</label>
+      <div class="chips" id="btCoins"></div>
+      <label class="small">전략 (여러 개 골라 비교)</label>
+      <div class="chips" id="btStrats"></div>
+      <label class="small">방향</label>
+      <select id="btDir"></select>
+      <label class="small">기간</label>
+      <div class="chips" id="btPeriods"></div>
+      <div class="two"><input id="btStart" type="date"><input id="btEnd" type="date"></div>
+      <label class="small">시작 금액 (USDT)</label>
+      <input id="btCap" type="number" inputmode="decimal" value="1000">
+      <div class="small" id="btKrw"></div>
+      <button id="bUsePlan" class="hide">이 조건으로 자동매매 →</button>
+      <p class="small hide" id="btOneHint">전략을 하나만 고르면 그 조건으로 자동매매를 시작할 수 있습니다.</p>
+      <div class="err" id="btErr"></div>
+      <div class="small center hide" id="btBusy">계산 중…</div>
+    </div>
+    <div id="btOut" class="hide">
+      <div class="card">
+        <div class="small" id="btTitle" style="white-space:pre-line"></div>
+        <div id="btRows"></div>
+        <div class="title" style="margin-top:14px">자산 곡선</div>
+        <div class="read" id="eqRead"></div>
+        <div class="tv" id="eq"></div>
+      </div>
+      <div class="card">
+        <div class="pcTop"><div class="title" id="pcTitle">코인 가격</div><div class="chips small" id="pcTf"></div></div>
+        <div class="tvBox"><div class="tvLg" id="pcLg"></div><div class="tv tall" id="pc"></div></div>
+        <div class="small" id="pcNote"></div>
+      </div>
+      <div class="card">
+        <div class="title">연도별 · 월별 수익률</div>
+        <div class="chips" id="btTradeTabs"></div>
+        <div class="small btYHead"><span>연도</span><span>전략</span></div>
+        <div id="btYears"></div>
+        <p class="small">연도를 누르면 월별 수익률이 나옵니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 알림 -->
+  <section id="tAlerts" class="hide">
+    <div class="title" style="margin:4px 2px 10px">알림</div>
+    <div id="alerts"></div>
+    <p class="small center" id="alertsEmpty"></p>
+  </section>
+
+  <!-- 설정 (오른쪽 위 톱니) -->
+  <section id="tApp" class="hide">
+    <div class="title" style="margin:4px 2px 10px">설정</div>
+    <div class="card" id="updCard">
+      <div class="title">앱 버전</div>
+      <div id="verText" class="small"></div>
+      <button class="ghost" id="bChangelog">업데이트 내역</button>
+      <button id="bUpdate" class="hide">업데이트 설치</button>
+      <div class="err" id="updErr"></div>
+    </div>
+    <div class="card">
+      <div class="title">알림 받기 설정</div>
+      <p class="small">봇은 4시간마다(오전·오후 1·5·9시) 마감 직후에만 움직입니다. 앱이 그때 서버에서 알림을 가져와 띄웁니다.
+        삼성폰 등은 아래 세 가지를 모두 켜 두어야 알림이 늦지 않습니다.</p>
+      <div class="set"><span>알림 허용</span><button class="mini" id="sNotify"></button></div>
+      <div class="set"><span>배터리 사용 '제한 없음'</span><button class="mini" id="sBattery"></button></div>
+      <div class="set"><span>정확한 시각 알람</span><button class="mini" id="sAlarm"></button></div>
+      <div class="small" id="nextCheck"></div>
+      <button class="ghost" id="bTest">시험 알림 보내기</button>
+    </div>
+    <div class="card" id="upSetCard">
+      <div class="title">업비트 연동</div>
+      <div id="upSetInfo" class="small">확인 중…</div>
+      <div id="upSetup" class="hide">
+        <p class="small">케이뱅크 원화 → 업비트 → USDT → 내 바이낸스. 처음 한 번만 아래를 해 주세요 (업비트 웹 → 마이페이지 → Open API 관리).</p>
+        <ol class="small" style="padding-left:18px;margin:6px 0">
+          <li>API 키 만들기: 권한은 <b>자산조회 · 주문조회 · 주문하기 · 입금조회 · 입금하기 · 출금조회 · 출금하기</b></li>
+          <li>허용 IP: <b>YOUR_SERVER_IP</b> 하나만</li>
+          <li>업비트 앱 더보기 → 인증/보안 → Open API 관리에서 <b>출금 안심차단 끄기</b></li>
+          <li>출금 허용 주소에 아래 <b>내 바이낸스 USDT 주소 (트론 TRC20)</b> 등록</li>
+        </ol>
+        <div class="small" id="upAddr"></div>
+        <button class="mini ghost" id="bUpCopy" style="margin:6px 0">주소 복사</button>
+        <input id="upKey" placeholder="업비트 Access Key" autocomplete="off" style="margin-top:8px">
+        <input id="upSecret" type="password" placeholder="업비트 Secret Key" autocomplete="off" style="margin-top:8px">
+      </div>
+      <label class="small" style="margin-top:10px;display:block">원화 입금 승인 방법 (업비트 2채널 인증)</label>
+      <div class="chips" id="up2fa"></div>
+      <button id="bUpSave">연동하기</button>
+      <button class="ghost hide" id="bUpOff">연동 해제</button>
+      <div class="err" id="upErr"></div>
+    </div>
+    <div class="card">
+      <div class="title">내 정보</div>
+      <div id="meText" class="small"></div>
+      <button class="ghost" id="bPwOpen">비밀번호 바꾸기</button>
+      <div id="pwBox" class="hide">
+        <input id="pwOld" type="password" placeholder="지금 비밀번호" autocomplete="current-password" style="margin-top:12px">
+        <input id="pwNew" type="password" placeholder="새 비밀번호 (8자 이상)" autocomplete="new-password" style="margin-top:8px">
+        <input id="pwNew2" type="password" placeholder="새 비밀번호 한 번 더" autocomplete="new-password" style="margin-top:8px">
+        <button id="bPwSave">바꾸기</button>
+        <div class="err" id="pwErr"></div>
+      </div>
+      <button class="ghost" id="bLogout">로그아웃</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="tAccount" class="on">내 계좌</button>
+  <button data-tab="tBot">자동매매</button>
+  <button data-tab="tBack">타임머신</button>
+</nav>
+<div id="toast" class="toast hide"></div>
+<!-- 확인 창: 정리하고 끄기 방법 고르기, 비밀번호로 본인 확인 -->
+<div id="sheet" class="sheet hide">
+  <div class="sheetBox">
+    <div class="title" id="shTitle"></div>
+    <p class="small" id="shText"></p>
+    <div id="shChoices"></div>
+    <div id="shPw" class="hide">
+      <input id="shPwIn" type="password" placeholder="CRS 비밀번호" autocomplete="current-password">
+      <button id="bShPw">확인</button>
+    </div>
+    <div id="shAmt" class="hide">
+      <input id="shAmtIn" type="number" inputmode="decimal" min="5" placeholder="더할 금액 (USDT, 5 이상)">
+      <div class="chips addAmt hide" id="shAmtAdd"></div>
+      <div class="small" id="shAmtKrw"></div>
+      <div class="small maxRow"><span id="shAmtMax"></span><button class="link hide" id="bShMax">최대로</button></div>
+      <button id="bShAmt">더하기</button>
+    </div>
+    <div class="err" id="shErr"></div>
+    <button class="ghost" id="bShCancel">취소</button>
+  </div>
+</div>
+<script src="lightweight-charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

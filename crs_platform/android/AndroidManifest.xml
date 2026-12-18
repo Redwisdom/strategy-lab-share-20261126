@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 갤럭시(안드로이드) 앱: index.html 과 data/ 를 앱 안에 넣고 WebView 로 보여 준다. 만들기: android/build_apk.py -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.crsbacktest">
+
+    <!-- 거래소(업비트·바이낸스)에서 최신 시세를 받는 데만 쓴다 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false">
+        <!-- 화면을 돌리거나 크기가 바뀌어도 페이지를 다시 읽지 않는다 (다크 모드 전환 때는 다시 읽어 색을 맞춘다) -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

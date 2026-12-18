@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>CRS</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--card:#fff;--ink:#131722;--mute:#6A6D78;--line:#D1D4DC;--acc:#2962FF;--bad:#D92B3A}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#131722;--card:#1E222D;--ink:#D1D4DC;--mute:#8F939F;--line:#363A45;--acc:#2962FF;--bad:#F7525F}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;padding:24px 18px}
+main{width:100%;max-width:340px;margin-bottom:12vh}
+h1{font-size:44px;font-weight:900;letter-spacing:6px;text-indent:6px;text-align:center;margin:0 0 36px}
+input{width:100%;font:inherit;padding:13px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);margin:6px 0}
+button{width:100%;font:inherit;font-weight:600;padding:14px;border:0;border-radius:6px;background:var(--acc);color:#fff;margin-top:14px;cursor:pointer}
+button.link{background:transparent;color:var(--mute);font-weight:400;font-size:14px}
+button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.err{color:var(--bad);margin-top:12px;white-space:pre-line;text-align:center;min-height:24px}
+.wait{text-align:center}.wait p{margin:0 0 6px}.small{font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>CRS</h1>
+  <form id="f">
+    <input id="id" name="username" placeholder="아이디" aria-label="아이디" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
+    <input id="pw" name="password" type="password" placeholder="비밀번호" aria-label="비밀번호" autocomplete="current-password" required>
+    <button id="go">로그인</button>
+  </form>
+  <div class="wait" id="wait" hidden>
+    <p><b>관리자 승인을 기다리는 중입니다</b></p>
+    <p class="small">웹에 처음 들어오는 계정이라 한 번만 승인이 필요합니다.<br>승인되면 자동으로 넘어갑니다.</p>
+    <button class="link" id="back" type="button">처음으로</button>
+  </div>
+  <div class="err" id="err" role="alert"></div>
+</main>
+<script src="/web/login.js"></script>
+</body>
+</html>

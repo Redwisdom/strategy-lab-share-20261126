@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 앱 아이콘: 캔들 3개 (하락 = 파랑, 상승 = 빨강 · 페이지의 캔들 색과 같음). 가운데 66dp 안에만 그린다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#3987E5"
+        android:pathData="M38,46h2v28h-2z M34,52h10v16h-10z" />
+    <path
+        android:fillColor="#E66767"
+        android:pathData="M53,36h2v30h-2z M49,42h10v18h-10z" />
+    <path
+        android:fillColor="#E66767"
+        android:pathData="M68,29h2v27h-2z M64,34h10v16h-10z" />
+</vector>

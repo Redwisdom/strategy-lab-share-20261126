@@ -1,0 +1,2570 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>공정의뢰서</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<!-- 백테스트용 4시간봉 데이터(data/upbit-krw-<코인>-4h.js, data/binance-<코인>usdt-4h.js)와 주식 일봉(data/us-<티커>-1d.js, data/kr-<종목코드>-1d.js)은 거래소·코인을 고를 때 불러온다 · tools/fetch_upbit_btc_4h.py, tools/fetch_binance_4h.py 로 생성 -->
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --border: rgba(11, 11, 11, 0.10);
+    --hover: rgba(11, 11, 11, 0.05);
+    /* 캔들·매매 표시: 국내 거래소 관례(상승·매수 = 빨강, 하락·매도 = 파랑) */
+    --up: #e34948;
+    --down: #2a78d6;
+    --up-text: #c93434;
+    --down-text: #256abf;
+    --strategy: #6250d6;
+    /* 프리셋별 수익률 선 (여러 개 선택 시) */
+    --p-A: #2a78d6;
+    --p-C: #eb6834;
+    --p-B: #1baf7a;
+    --p-S2: #6250d6;
+    --p-M: #c63d96;
+    --p-MD: #b07d0a;
+    --good: #0ca30c;
+    --critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --ink: #f0efec;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --border: rgba(255, 255, 255, 0.10);
+      --hover: rgba(255, 255, 255, 0.06);
+      --up: #e66767;
+      --down: #3987e5;
+      --up-text: #e66767;
+      --down-text: #5598e7;
+      --strategy: #9085e9;
+      --p-A: #3987e5;
+      --p-C: #d95926;
+      --p-B: #199e70;
+      --p-S2: #9085e9;
+      --p-M: #dc6db3;
+      --p-MD: #d6a13a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  }
+  .app { max-width: 1180px; margin: 0 auto; padding: 20px 20px 40px; display: grid; gap: 14px; }
+
+  .top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .status[data-kind="live"] .dot { background: var(--good); }
+  .status[data-kind="error"] .dot { background: var(--critical); }
+
+  .field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .field-label { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .seg {
+    display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 9px;
+  }
+  .seg-item { position: relative; cursor: pointer; }
+  .seg-item input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .seg-item span { display: block; padding: 5px 11px; border-radius: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  .seg-item small { font-size: 11px; opacity: 0.7; margin-left: 3px; }
+  .seg-item:hover span { background: var(--hover); }
+  .seg-item input:checked + span { background: var(--ink); color: var(--surface); font-weight: 600; }
+  /* 비트코인·이더리움 강조 */
+  .seg-item.hl span { color: #D97706; background: rgba(217, 119, 6, 0.12); font-weight: 600; }
+  .seg-item.hl:hover span { background: rgba(217, 119, 6, 0.22); }
+  .seg-item.hl input:checked + span { background: #D97706; color: #fff; }
+  .seg-item.off { cursor: not-allowed; }
+  .seg-item.off input { cursor: not-allowed; }
+  .seg-item.off span, .seg-item.off:hover span { opacity: 0.35; background: none; }
+  .seg-item input:focus-visible + span { outline: 2px solid var(--strategy); outline-offset: 1px; }
+
+  /* 프리셋 카드 */
+  .cond {
+    display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .cond-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .cond-name { font-weight: 600; }
+  .cond-rule { font-size: 12px; color: var(--ink-2); }
+  .cond-solo { flex: none; display: grid; text-align: right; }
+  .cond-solo-label { font-size: 11px; color: var(--muted); }
+  .cond-solo-val { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .opts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; font-size: 13px; color: var(--ink-2); }
+  .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .check input[type="checkbox"] { accent-color: var(--strategy); width: 15px; height: 15px; margin: 0; }
+
+  /* 차트 카드 */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 16px 10px; min-width: 0; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 16px; flex-wrap: wrap; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .pair { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+  .price-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+  .price { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+  .unit { font-size: 12px; color: var(--muted); }
+  .delta { font-size: 14px; font-weight: 600; margin-left: 4px; }
+  .desc { margin: 2px 0 0; font-size: 12px; color: var(--ink-2); }
+  .note a { color: inherit; }
+  .pos { color: var(--up-text); }
+  .neg { color: var(--down-text); }
+  .flat { color: var(--ink-2); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
+  .key { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .key i { display: inline-block; flex: none; }
+  .key .box { width: 9px; height: 9px; border-radius: 2px; }
+  .key .line { width: 14px; height: 2px; border-radius: 1px; }
+  .key .tri-up { border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid var(--up); }
+  .key .tri-down { border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid var(--down); }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; cursor: pointer;
+    font: inherit; font-size: 12px; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--border); border-radius: 999px;
+  }
+  .chip:hover { background: var(--hover); }
+  .chip:focus-visible { outline: 2px solid var(--strategy); outline-offset: 1px; }
+  .chip .tick {
+    width: 14px; height: 14px; border-radius: 4px; flex: none; position: relative;
+    border: 1.5px solid var(--muted);
+  }
+  .chip[aria-pressed="true"] .tick { background: var(--ink); border-color: var(--ink); }
+  .chip[aria-pressed="true"] .tick::after {
+    content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px;
+    border: solid var(--surface); border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+  .chip[aria-pressed="false"] { color: var(--muted); }
+  .chip[aria-pressed="false"] i { opacity: 0.35; }
+  .chip:disabled { cursor: not-allowed; opacity: 0.45; }
+  .chip:disabled:hover { background: var(--surface); }
+
+  .readout {
+    display: flex; flex-wrap: wrap; gap: 2px 14px; min-height: 18px; margin: 10px 0 6px;
+    font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums;
+  }
+  .ro { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .ro i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .ro b { font-weight: 600; color: var(--ink); }
+  .ro.trade { padding: 1px 8px; border-radius: 6px; background: #FEF3C7; border: 1px solid #F59E0B; color: #92400E; font-weight: 600; }
+  .ro.trade b.up { color: #059669; } .ro.trade b.dn { color: #DC2626; }
+
+  .chart { width: 100%; transition: opacity 0.15s; }
+  #chartTop { height: 380px; }
+  #chartBot { height: 380px; }
+  .bot-label { margin-top: 14px; }
+  #chartBot { position: relative; }
+  .trig { position: absolute; left: 8px; top: 6px; z-index: 4; max-width: 560px; pointer-events: none; padding: 5px 8px; font-size: 11.5px; line-height: 17px;
+    color: var(--ink-2); background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px dashed var(--border); border-radius: 6px; opacity: 0.92; }
+  .trig[hidden] { display: none; }
+  .trig-h { font-weight: 600; color: var(--ink); }
+  .trig i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  .trig b { font-weight: 600; }
+  .lastlbl { position: absolute; z-index: 4; pointer-events: none; padding: 0 5px;
+    font-size: 11.5px; font-weight: 700; line-height: 17px; white-space: nowrap; background: color-mix(in srgb, var(--surface) 85%, transparent); border-radius: 4px; }
+  .lastlbl[hidden] { display: none; }
+  .pmarks { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
+  .pmark { position: absolute; top: 0; bottom: 26px; border-left: 1px dashed var(--ink-2); opacity: 0.75; }
+  .pmark span { position: absolute; left: 3px; padding: 0 4px; font-size: 11px; line-height: 16px; white-space: nowrap; pointer-events: auto; cursor: default; color: var(--ink-2); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; }
+  .busy .chart { opacity: 0.45; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  .tile { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+  .tile-label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+  .tile-label i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .tile-value { font-size: 22px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+  .tile-sub { font-size: 12px; color: var(--muted); }
+
+  details { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .table-wrap { max-height: 280px; overflow: auto; margin-top: 8px; }
+  .sig-wrap { max-height: 340px; }
+  .sig-wrap thead th { position: sticky; top: 0; background: var(--surface, var(--bg)); z-index: 1; }
+  .sig-wrap th.l, .sig-wrap td.l { text-align: left; }
+  .sig-wrap td.why { white-space: normal; min-width: 260px; color: var(--ink-2); }
+  .sig-wrap tbody tr { cursor: pointer; }
+  .sig-wrap tbody tr:hover td { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .sig-wrap .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 5px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: var(--surface); font-weight: 600; color: var(--ink-2); }
+  .empty { padding: 10px 0 4px; font-size: 12px; color: var(--muted); }
+
+  .topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  .seg-lg .seg-item span { padding: 7px 14px; font-size: 14px; }
+
+  .crs-panel { display: grid; gap: 10px; }
+  .presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .cond:has(.pick:checked) { border-color: var(--strategy); box-shadow: inset 0 0 0 1px var(--strategy); }
+  .pick {
+    appearance: none; -webkit-appearance: none; flex: none; margin: 2px 0 0; width: 18px; height: 18px;
+    border-radius: 50%; border: 2px solid var(--axis); background: var(--surface); cursor: pointer; position: relative;
+  }
+  .pick:checked { border-color: var(--strategy); }
+  .pick:checked::after { content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--strategy); }
+  /* 프리셋 카드: 여러 개 선택 가능한 체크 상자, 선 색 = 아래 그래프 선 색 */
+  .pick.multi { border-radius: 5px; }
+  .pick.multi:checked { border-color: var(--pc); background: var(--pc); }
+  .pick.multi:checked::after { inset: 2px 5px 4px; border-radius: 0; background: none; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .cond:has(.pick.multi:checked) { border-color: var(--pc); box-shadow: inset 0 0 0 1px var(--pc); }
+  .pkey { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .focus-tag { display: none; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--border); vertical-align: 1px; }
+  .cond.focus .focus-tag { display: inline-block; }
+  .pick:focus-visible { outline: 2px solid var(--strategy); outline-offset: 2px; }
+  .num {
+    width: 120px; padding: 4px 8px; font: inherit; font-variant-numeric: tabular-nums; text-align: right;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .params { margin: 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .param-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 16px; margin: 10px 0; }
+  .param-grid label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .param-grid .num { width: 80px; }
+  .period .num.date { width: auto; text-align: left; }
+  .period .num.sel { width: auto; text-align: left; cursor: pointer; }
+  .period .dates { display: inline-flex; align-items: center; gap: 6px; }
+  .link-btn { font: inherit; font-size: 12px; color: var(--ink-2); background: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; cursor: pointer; }
+
+  /* Pine HUD를 그대로 따른 어두운 상태 표 */
+  .hud {
+    display: grid; grid-template-columns: repeat(6, auto); justify-content: start; gap: 0; margin-top: 10px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 8px; overflow: hidden;
+    font-size: 12px; width: fit-content; max-width: 100%;
+  }
+  .hud > div { display: grid; gap: 1px; padding: 6px 12px; border-right: 1px solid rgba(51, 65, 85, 0.6); }
+  .hud > div:last-child { border-right: 0; }
+  .hud span { color: #94A3B8; white-space: nowrap; }
+  .hud b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  .cmp { margin-top: 14px; }
+  .cmp-wrap { max-height: none; margin-top: 6px; }
+  #cmpBody tr { cursor: pointer; }
+  #cmpBody tr:hover td { background: var(--hover); }
+  #cmpBody tr.sel td { font-weight: 600; background: var(--strategy-wash); }
+  #perBody tr { cursor: pointer; }
+  #perBody tr:hover td { background: var(--hover); }
+  #perBody tr.sel td { font-weight: 600; background: var(--strategy-wash); }
+  #perHead th.pcol { cursor: pointer; }
+  #perHead th.pcol:hover { color: var(--ink); text-decoration: underline; }
+  #perHead th.cur { color: var(--ink); font-weight: 700; box-shadow: inset 0 -2px 0 var(--strategy); }
+  #perBody td.cur { background: var(--hover); }
+  #perBody td.best { background: color-mix(in srgb, #F59E0B 24%, transparent); font-weight: 700; }
+  #perBody td.best.lead { box-shadow: inset 0 0 0 2px #F59E0B; }
+  #perBody td.na { color: var(--ink-3, var(--ink-2)); }
+
+  @media (max-width: 820px) {
+    .presets { grid-template-columns: 1fr; }
+    .hud { grid-template-columns: repeat(3, auto); }
+    .hud > div:nth-child(3) { border-right: 0; }
+  }
+  /* 폰 세로 화면: 상태 표를 2열로 (3열이면 오른쪽 칸이 잘림) */
+  @media (max-width: 520px) {
+    .hud { grid-template-columns: repeat(2, minmax(0, auto)); }
+    .hud > div { padding: 6px 10px; }
+    .hud > div:nth-child(3) { border-right: 1px solid rgba(51, 65, 85, 0.6); }
+    .hud > div:nth-child(2n) { border-right: 0; }
+    .hud span, .hud b { white-space: normal; }
+    /* 화면·거래소 버튼: 긴 이름(롱숏·익절 탭 등)은 두 줄로 (한 줄이면 화면보다 넓어짐) */
+    .seg-lg .seg-item span { padding: 7px 12px; white-space: normal; }
+  }
+
+  .note { margin: 0; font-size: 12px; color: var(--muted); }
+  /* 텔레그램 가상 투자 명령어 */
+  .cmd-card { display: grid; gap: 10px; min-width: 0; }
+  body[data-view="crsls2"] .cmd-card { display: none; }   /* 익절 탭은 확인용: 가상매매 제어 숨김 */
+  .cmd-card > *, .cmd-step { min-width: 0; }
+  .cmd-card h2 { margin: 0; }
+  .cmd-sum { font-size: 14px; color: var(--ink); font-weight: 600; }
+  .cmd-warn { font-size: 12px; color: #B45309; background: rgba(217,119,6,0.10); border-radius: 8px; padding: 6px 10px; }
+  .cmd-step { display: grid; gap: 4px; }
+  .cmd-step .field-label { margin: 0; }
+  .cmd-row { display: flex; align-items: stretch; gap: 8px; }
+  .cmd-row code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: 13px/1.5 ui-monospace, Consolas, "Cascadia Mono", monospace;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  .cmd-row .link-btn { flex: none; font-size: 13px; padding: 0 14px; }
+  .cmd-row .link-btn.done { color: var(--up); border-color: var(--up); }
+  .cmd-days { width: 56px; }
+  .ctl { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg, transparent); }
+  .ctl-line { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+  .ctl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .ctl[data-state="on"] .ctl-dot { background: #059669; }
+  .ctl[data-state="off"] .ctl-dot { background: #DC2626; }
+  .ctl-off { font-size: 13px; color: var(--ink-2); }
+  .ctl-off code { font-size: 12px; }
+  #ctlOn { display: grid; gap: 10px; }
+  #ctlOn[hidden] { display: none; }
+  .ctl-tg { display: grid; gap: 6px; font-size: 13px; color: var(--ink-2); padding: 8px 10px; border-radius: 8px; background: rgba(217,119,6,0.10); }
+  .ctl-token { flex: 1; min-width: 0; text-align: left; }
+  .ctl-paper { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 16px; font-size: 13px; }
+  .ctl-paper:empty { display: none; }
+  .ctl-paper .k { display: block; font-size: 11px; color: var(--muted); }
+  .ctl-paper .v { font-weight: 600; color: var(--ink); }
+  .ctl-paper .wide { grid-column: 1 / -1; }
+  .ctl-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ctl-btn { font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .ctl-btn.primary { background: #059669; border-color: #059669; color: #fff; font-weight: 600; }
+  .ctl-btn.danger { color: #DC2626; border-color: rgba(220,38,38,0.5); }
+  .ctl-btn:disabled { opacity: 0.5; cursor: default; }
+  .ctl-btn[hidden] { display: none; }
+  .ctl-msg { font-size: 13px; padding: 6px 10px; border-radius: 8px; background: rgba(5,150,105,0.10); color: var(--ink); white-space: pre-line; }
+  .ctl-msg.err { background: rgba(220,38,38,0.10); }
+  .ctl-auto { font-size: 12px; }
+  .cmd-ps summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .cmd-ps-body { display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
+  .tip { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  .fatal { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+
+  @media (max-width: 720px) {
+    .app { padding: 14px 12px 32px; }
+    #chartTop { height: 300px; }
+    #chartBot { height: 300px; }
+  }
+
+  /* 갤럭시 앱(android/build_apk.py 로 만든 APK) 안에서 열렸을 때: html 에 in-app 이 붙는다.
+     PC 의 가상매매 서버에 닿지 않으므로 제어판은 감추고, 주소창이 없으니 새로고침 버튼을 보여 준다. */
+  .app-only { display: none; }
+  .in-app .pc-only { display: none !important; }
+  .in-app p.app-only { display: block; }
+  .in-app .top h1 { order: 0; }
+  .in-app #appVer { display: inline; order: 0; font-size: 12px; color: var(--muted); }
+  .in-app #appReload { display: inline-block; order: 1; margin-left: auto; font-size: 13px; padding: 6px 12px; }
+  .in-app .top .status { order: 2; }
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="top">
+    <h1>공정의뢰서</h1>
+    <span class="app-only" id="appVer"></span><!-- 앱 버전: android/build_apk.py 가 APK 를 만들 때 채운다 -->
+    <div class="status" id="status" data-kind="loading" role="status">
+      <span class="dot"></span><span id="statusText">불러오는 중…</span>
+    </div>
+    <button type="button" class="link-btn app-only" id="appReload">새로고침</button>
+  </header>
+
+  <nav class="topnav" aria-label="화면·거래소 선택">
+    <div class="seg seg-lg" id="viewSeg" role="radiogroup" aria-label="화면 선택"></div>
+    <div class="field">
+      <span class="field-label" id="exLabel">거래소</span>
+      <div class="seg seg-lg" id="exSeg" role="radiogroup" aria-labelledby="exLabel"></div>
+    </div>
+  </nav>
+
+  <section class="crs-panel" aria-label="CRS 하이브리드 지표 설정">
+    <div class="opts">
+      <span class="field-label" id="crsCoinLabel">코인</span>
+      <div class="seg" id="crsCoinSeg" role="radiogroup" aria-labelledby="crsCoinLabel"></div>
+      <span class="hint" id="crsCoinHint"></span>
+    </div>
+    <div class="field-label">전략 모드 프리셋 <span class="hint">· 여러 개 선택하면 아래 그래프에 프리셋마다 수익률 선을 함께 그립니다</span></div>
+    <div class="presets" id="presetList" role="group" aria-label="전략 모드 프리셋 (여러 개 선택 가능)"></div>
+    <div class="opts period">
+      <span class="field-label" id="periodLabel">백테스트 기간</span>
+      <div class="seg" id="periodSeg" role="radiogroup" aria-labelledby="periodLabel"></div>
+      <select id="yearSel" class="num sel" aria-label="연도별 기간"><option value="">연도별…</option></select>
+      <span class="dates">
+        <input type="date" id="fromDate" class="num date" aria-label="시작일"> ~
+        <input type="date" id="toDate" class="num date" aria-label="종료일">
+      </span>
+      <span class="hint" id="periodHint"></span>
+    </div>
+    <div class="opts">
+      <div class="field">
+        <span class="field-label" id="dirLabel">매매 방향</span>
+        <div class="seg" id="dirSeg" role="radiogroup" aria-labelledby="dirLabel"></div>
+        <span class="hint" id="dirFixed" hidden><b>롱 + 인버스</b> · 상승 신호면 매수, 하락 신호(같은 프리셋 조건을 CRS 절대값으로)면 인버스 매수</span>
+        <span class="hint" id="tpNote" hidden><b>익절 규칙 (이 탭만, 확인용)</b> · 인버스 보유 중 종가가 MA(50)보다 25% 이상 아래(종가 ≤ MA × 0.75)면 인버스 매도 · 그 뒤엔 원래 인버스 매도 조건이 나올 때까지 다시 인버스 매수 안 함 · A·C·B·S2 에만 적용 · 가상매매·실전매매에는 없음</span>
+        <span class="hint" id="futNote" hidden><b>인버스 = 바이낸스 USDT-M 선물 1배 숏</b> · 선물 수수료 0.05% · 펀딩비 반영(보통 8시간마다, 플러스면 받고 마이너스면 냄, 선물 상장 전은 0) · 진입가의 약 2배까지 오르면 강제 청산(원금 전부 잃음)</span>
+      </div>
+      <label class="check"><input type="checkbox" id="feeChk2" checked> 수수료 <span class="feeTxt">0.05%</span> 반영 (진입·청산마다)</label>
+      <label class="check">원금 <input type="text" inputmode="numeric" id="capital" class="num" value="10,000,000"> <span id="capUnit">원</span> (100% 투입)</label>
+    </div>
+    <details class="params">
+      <summary>지표 파라미터 (백테스트 검증 기본값) · 메인 차트 시각화 옵션</summary>
+      <div class="param-grid" id="paramGrid"></div>
+      <div class="opts" id="visOpts"></div>
+    </details>
+  </section>
+
+  <section class="card" aria-label="코인 가격 차트">
+    <div class="card-head">
+      <div>
+        <h2><span id="coinName">—</span><span class="pair" id="coinPair"></span></h2>
+        <div class="price-row">
+          <span class="price" id="price">—</span><span class="unit" id="priceUnit">USDT</span>
+          <span class="delta flat" id="chg"></span><span class="unit" id="chgLabel"></span>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="key"><i class="box" style="background:var(--up)"></i>상승</span>
+        <span class="key"><i class="box" style="background:var(--down)"></i>하락</span>
+        <span class="key"><i class="line" style="background:#059669"></i>SMMA(7)</span>
+        <span class="key"><i class="line" style="background:#2563EB"></i>MA(50)</span>
+        <span class="key"><i class="tri-up" style="border-bottom-color:#059669"></i>매수(LONG)</span>
+        <span class="key"><i class="box" style="background:#D97706;border-radius:50%"></i>현금화</span>
+        <span class="key" id="keyShort"><i class="tri-down" style="border-top-color:#DC2626"></i><span id="keyShortTxt">숏(SHORT)</span></span>
+        <span class="key" id="keyShortX"><i class="box" style="background:#7C3AED"></i><span id="keyShortXTxt">숏청산</span></span>
+      </div>
+    </div>
+    <div class="hud" id="hud" aria-label="CRS·포지션 상태"></div>
+    <div class="readout" id="readTop"></div>
+    <div class="chart" id="chartTop"></div>
+    <div class="field-label bot-label">지표 매매 수익률 (선택한 프리셋별 · 점선은 진행 중인 봉을 현재가로 본 예상)</div>
+    <div class="readout" id="readBot"></div>
+    <div class="chart" id="chartBot"></div>
+    <p class="tip">차트 조작: 드래그로 좌우 이동 · Ctrl+휠(또는 핀치)로 확대·축소. 아래 그래프도 항상 같은 구간을 보여줍니다.</p>
+  </section>
+
+  <section class="card" aria-label="조건 적용 수익률 차트">
+    <div class="card-head">
+      <div>
+        <h2 id="botTitle">지표 매매 수익률</h2>
+        <p class="desc" id="desc"></p>
+      </div>
+      <div class="legend" role="group" aria-label="그래프에 표시할 선 (눌러서 켜기·끄기)">
+        <button type="button" class="chip" id="btnStrat" aria-pressed="true"><span class="tick" aria-hidden="true"></span><i class="line" id="stratKey" style="background:var(--strategy)"></i><span id="stratName">지표 매매</span></button>
+      </div>
+    </div>
+    <div class="tiles">
+      <div class="tile">
+        <div class="tile-label"><i id="tStratKey" style="background:var(--strategy)"></i><span id="tStratLabel">지표 매매 수익률</span></div>
+        <div class="tile-value" id="tStrat">—</div>
+        <div class="tile-sub" id="tStratSub">&nbsp;</div>
+      </div>
+      <div class="tile">
+        <div class="tile-label">매매 횟수</div>
+        <div class="tile-value" id="tTrades">—</div>
+        <div class="tile-sub" id="tTradesSub">&nbsp;</div>
+      </div>
+    </div>
+    <div class="cmp">
+      <div class="field-label" id="sigLabel">매매 신호 내역</div>
+      <div class="table-wrap sig-wrap">
+        <table>
+          <thead><tr><th>체결 시각 (봉 마감)</th><th class="l">구분</th><th>체결가 (종가)</th><th class="ic">CRS</th><th class="ic">CRS EMA</th><th class="ic">SMMA(7)</th><th class="ic">MA(50)</th><th class="l">판단 기준 (이 봉에서 맞은 조건)</th><th>이번 거래</th><th>누적 수익률</th></tr></thead>
+          <tbody id="sigBody"></tbody>
+        </table>
+        <div class="empty" id="sigEmpty" hidden>이 기간에는 매매 신호가 없습니다.</div>
+      </div>
+    </div>
+    <div class="cmp">
+      <div class="field-label">프리셋별 비교 (같은 기간·방향·파라미터·수수료, 행을 누르면 해당 프리셋 선택)</div>
+      <div class="table-wrap cmp-wrap">
+        <table>
+          <thead><tr><th>전략</th><th>최종 수익률</th><th>원금 → 평가금</th><th>최대 낙폭(MDD)</th><th>매매 횟수</th><th>승률</th><th>포지션 보유 비율</th></tr></thead>
+          <tbody id="cmpBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="cmp">
+      <div class="field-label">프리셋별 기간 수익률 (같은 코인·방향·파라미터·수수료로 각 기간 시작에 원금을 새로 넣어 마지막 마감 봉까지 · 행을 누르면 프리셋, 기간 이름을 누르면 그 기간 선택)</div>
+      <div class="table-wrap cmp-wrap">
+        <table>
+          <thead><tr id="perHead"></tr></thead>
+          <tbody id="perBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <details>
+      <summary id="tradeSummary">거래 내역</summary>
+      <div class="table-wrap">
+        <table>
+          <thead id="tradeHead"></thead>
+          <tbody id="tradeBody"></tbody>
+        </table>
+        <div class="empty" id="tradeEmpty" hidden></div>
+      </div>
+    </details>
+  </section>
+
+  <p class="note app-only">가상매매 시작·종료는 PC에서 합니다(프로젝트 폴더의 공정의뢰서1.bat). 매수·매도와 진행 상황은 지금처럼 텔레그램 알림으로 옵니다.</p>
+
+  <section class="card cmd-card pc-only" aria-labelledby="cmdTitle">
+    <div>
+      <h2 id="cmdTitle">텔레그램 가상매매</h2>
+      <p class="desc">위에서 고른 프리셋·코인·거래소·매매 방향·원금으로 지금부터 실제 시세에 맞춰 가상 매매하고, 매수·매도·진행 상황을 텔레그램으로 알려 줍니다.</p>
+    </div>
+    <div class="cmd-sum" id="cmdSum"></div>
+    <div class="cmd-warn" id="cmdWarn" hidden></div>
+    <div class="opts">
+      <label class="check">진행 상황 알림: 매매 없이 <input type="number" id="cmdDays" class="num cmd-days" min="0.5" step="0.5" value="3"> 일마다</label>
+      <label class="check"><input type="checkbox" id="cmdWait"> 지금 전략이 보유 중이어도 바로 사지 않고 다음 신호부터 따라가기</label>
+    </div>
+
+    <div class="ctl" id="ctl" data-state="loading">
+      <div class="ctl-line"><span class="ctl-dot"></span><span id="ctlServer">가상매매 서버 확인 중…</span></div>
+      <div class="ctl-off" id="ctlOff" hidden>
+        프로젝트 폴더의 <b>run_paper.bat</b>을 더블클릭하세요. 서버가 최소화된 창으로 켜지고 이 페이지가 열립니다. 그다음부터는 여기 버튼으로 시작·종료합니다.
+      </div>
+      <div id="ctlOn" hidden>
+        <div class="ctl-tg" id="ctlTg" hidden>
+          <div><b>텔레그램 연결이 필요합니다.</b> @BotFather에서 받은 봇 토큰을 넣고, 만든 봇에게 아무 메시지나 하나 보낸 뒤 연결을 누르세요.</div>
+          <div class="cmd-row"><input type="password" id="ctlToken" class="num ctl-token" placeholder="봇 토큰 (예: 1234567890:AAH…)" autocomplete="off"><button type="button" class="ctl-btn" id="ctlTgBtn">연결</button></div>
+        </div>
+        <div class="ctl-paper" id="ctlPaper"></div>
+        <div class="ctl-actions">
+          <button type="button" class="ctl-btn primary" id="ctlStart">▶ 이 설정으로 가상매매 시작</button>
+          <button type="button" class="ctl-btn" id="ctlReport">지금 상황 텔레그램으로 받기</button>
+          <button type="button" class="ctl-btn danger" id="ctlStop">■ 가상매매 종료</button>
+        </div>
+        <div class="ctl-msg" id="ctlMsg" hidden></div>
+        <label class="check ctl-auto"><input type="checkbox" id="ctlAuto"> PC를 켜고 로그인하면 가상매매 서버 자동 실행 (재부팅해도 이어서 진행)</label>
+      </div>
+    </div>
+
+    <details class="cmd-ps">
+      <summary>PowerShell로 직접 하기 (서버 없이)</summary>
+      <div class="cmd-ps-body">
+        <label class="check"><input type="checkbox" id="cmdForce"> 이미 진행 중인 가상 투자를 지우고 새로 시작</label>
+        <div class="cmd-step">
+          <span class="field-label">① 가상 투자 시작 (원금·프리셋 설정)</span>
+          <div class="cmd-row"><code id="cmdStart"></code><button type="button" class="link-btn" data-copy="cmdStart">복사</button></div>
+        </div>
+        <div class="cmd-step">
+          <span class="field-label">② 계속 실행 (이 창을 켜 둔 동안 4시간봉 마감마다 확인)</span>
+          <div class="cmd-row"><code id="cmdRun"></code><button type="button" class="link-btn" data-copy="cmdRun">복사</button></div>
+        </div>
+        <div class="cmd-step">
+          <span class="field-label">필요할 때 (새 PowerShell 창에서)</span>
+          <div class="cmd-row"><code id="cmdStatus"></code><button type="button" class="link-btn" data-copy="cmdStatus">복사</button></div>
+          <div class="cmd-row"><code id="cmdStop"></code><button type="button" class="link-btn" data-copy="cmdStop">복사</button></div>
+        </div>
+        <p class="note">PowerShell의 run과 가상매매 서버는 동시에 확인하지 않습니다 (알림이 두 번 가지 않게, 먼저 켜진 쪽만 확인).</p>
+      </div>
+    </details>
+    <p class="note">가상 투자는 탭마다 하나씩, 기존 CRS 탭 계좌와 롱숏 탭 계좌를 따로 동시에 진행할 수 있습니다(텔레그램 알림 앞에 [CRS]·[롱숏]이 붙음). 서버 창이나 PC가 꺼져 있던 동안 마감된 봉은 다시 켤 때 순서대로 처리합니다(그 봉의 종가로 체결, 알림은 늦게 감). PC가 절전 모드로 들어가면 멈추니 절전을 꺼 두세요.</p>
+  </section>
+
+  <p class="note">
+    데이터: 미국주식(TQQQ)·국내주식(삼성전자·SK하이닉스)은 Yahoo Finance 일봉(TQQQ 상장일 2010-02-11부터, 국내주식 2000-01-04부터, 액면분할 반영, data/us-&lt;티커&gt;-1d.js · data/kr-&lt;종목코드&gt;-1d.js · tools/fetch_yahoo_1d.py 로 갱신). 코인은 업비트 KRW 마켓 또는 바이낸스 USDT 마켓 4시간봉 (data/upbit-krw-&lt;코인&gt;-4h.js, data/binance-&lt;코인&gt;usdt-4h.js, 코인마다 거래소 API에서 받을 수 있는 첫 캔들부터 2026-11-30 21:00 KST 캔들까지). 그 뒤 지금까지 마감된 4시간봉은 페이지를 열 때 거래소에서 받아 덧붙입니다(진행 중인 봉은 제외, 새로고침하면 최신으로).
+    수수료는 거래소 기본 현물 수수료(업비트 0.05%, 바이낸스 0.1%)를 진입·청산마다 반영합니다.
+    지표 계산과 진입·청산 규칙은 붙여주신 Pine Script(CRS(365,90) + SMMA7/MA50 하이브리드)를 그대로 옮겼고, 신호가 확정된 캔들의 종가에 원금 100%로 진입·청산한다고 가정했습니다.
+    숏(인버스)은 레버리지 없이 원금 100% 기준이며, 진입가 대비 하락한 만큼이 수익입니다.
+    롱숏 탭의 바이낸스 인버스는 실제로 쓸 USDT-M 무기한 선물 1배 숏으로 계산합니다: 선물 수수료 0.05%(일반 등급 시장가), 펀딩비(data/binance-&lt;코인&gt;usdt-funding.js · tools/fetch_binance_funding.py, 그 뒤는 페이지를 열 때 거래소에서 받음, 펀딩비는 그 시각 종가 기준), 봉 고가가 강제 청산가(유지 증거금률 0.5%)에 닿으면 원금 전부 손실. 가격은 선물이 아닌 현물 종가를 씁니다. 과거 데이터 계산이며 투자 권유가 아닙니다.
+    차트: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a> Lightweight Charts.
+  </p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const LC = window.LightweightCharts;
+  const $ = (id) => document.getElementById(id);
+  // 갤럭시 앱 안에서 열렸는지: 앱은 file:///android_asset/index.html 로 연다 (PC 브라우저에서 시험할 때는 주소 끝에 ?app)
+  const IN_APP = location.pathname.startsWith('/android_asset/') || location.search === '?app';
+  document.documentElement.classList.toggle('in-app', IN_APP);
+
+  if (!LC) {
+    const box = document.createElement('div');
+    box.className = 'fatal';
+    box.textContent = '차트 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.';
+    $('app').replaceChildren(box);
+    return;
+  }
+
+  /* ───────── 설정 ───────── */
+  const HL_COINS = new Set(['BTC', 'ETH']);   // 코인 선택에서 다른 색으로 강조
+  const COINS = [
+    { id: 'BTCUSDT',  code: 'BTC',  name: '비트코인', prec: 2 },
+    { id: 'ETHUSDT',  code: 'ETH',  name: '이더리움', prec: 2 },
+    { id: 'XRPUSDT',  code: 'XRP',  name: '리플',     prec: 4 },
+    { id: 'SOLUSDT',  code: 'SOL',  name: '솔라나',   prec: 2 },
+    { id: 'DOGEUSDT', code: 'DOGE', name: '도지코인', prec: 5 },
+    { id: 'ADAUSDT',  code: 'ADA',  name: '에이다',   prec: 4 },
+    { id: 'TQQQ',     code: 'TQQQ',   name: '나스닥100 3배', prec: 2, mk: 'us' },   // 미국주식 (Yahoo 일봉)
+    { id: '005930',   code: '005930', name: '삼성전자',      prec: 0, mk: 'kr' },   // 국내주식 (Yahoo 005930.KS 일봉)
+    { id: '000660',   code: '000660', name: 'SK하이닉스',    prec: 0, mk: 'kr' },
+  ];
+  // 주식(일봉) 거래소: 미국주식·국내주식. 나머지(업비트·바이낸스)는 코인(4시간봉)
+  const isStock = (ex = S.ex) => ex === 'us' || ex === 'kr';
+  // 거래소마다 고를 수 있는 종목: 주식 거래소 = 그 시장(mk) 종목, 업비트·바이낸스 = 코인
+  const coinsOf = (ex) => COINS.filter((c) => (c.mk || 'coin') === (isStock(ex) ? ex : 'coin'));
+  // 거래소: 시세 단위와 현물 기본 수수료(거래 1회당)
+  const EXCHANGES = [
+    { id: 'upbit',   label: '업비트',   sub: 'KRW',  quote: 'KRW',  money: '원',    fee: 0.0005, feeText: '0.05%' },
+    { id: 'binance', label: '바이낸스', sub: 'USDT', quote: 'USDT', money: ' USDT', fee: 0.001,  feeText: '0.1%' },
+    { id: 'us',      label: '미국주식', sub: 'USD',  quote: 'USD',  money: ' USD',  fee: 0.0025, feeText: '0.25%' },   // 국내 증권사 해외주식 기본 수수료 수준
+    // 국내주식: 매수·매도 수수료 약 0.015%씩 + 매도 때 증권거래세 약 0.2% → 거래 1회 평균 약 0.12%로 잡음
+    { id: 'kr',      label: '국내주식', sub: 'KRW',  quote: 'KRW',  money: '원',    fee: 0.0012, feeText: '0.12%' },
+  ];
+  // 봉 단위: 업비트·바이낸스 = 4시간봉, 주식 = 일봉(정규장 6.5시간: 미국 09:30~16:00 ET, 한국 09:00~15:30 KST)
+  const tfLabel = (ex = S.ex) => (isStock(ex) ? '일봉' : '4시간봉');
+  const barMs = (ex = S.ex) => (isStock(ex) ? 6.5 * 3600 * 1000 : BAR_MS);
+  const HOSTS = ['https://data-api.binance.vision', 'https://api.binance.com'];
+  const TZ_SHIFT = -new Date().getTimezoneOffset() * 60; // 차트 시간축을 내 시간대로 표시
+
+  /* ── CRS(365,90) + SMMA7/MA50 하이브리드 (Pine Script 이식) ── */
+  const CRS_PRESETS = [
+    { id: 'A',  label: '하이브리드 A: CRS>0 레짐 + S1 기울기6봉 (안정·MDD 최강)', short: '하이브리드 A (CRS>0+S1)',
+      rule: '진입: SMMA>MA, MA 기울기 상승, CRS>0 · 청산: SMMA<MA 또는 CRS≤0' },
+    { id: 'C',  label: '하이브리드 C: CRS±25·EMA + 2중확인 청산 (BTC·ETH 최강)', short: '하이브리드 C (CRS25+2중)',
+      rule: '진입: SMMA>MA, CRS≥25, CRS>EMA · 청산: (SMMA<MA 그리고 CRS<EMA) 또는 CRS≤0' },
+    { id: 'B',  label: '하이브리드 B: CRS±50 진입 + S1 빠른청산 (선물 양방향)', short: '하이브리드 B (CRS50+S1)',
+      rule: '진입: SMMA>MA, CRS≥50, CRS>EMA · 청산: SMMA<MA 또는 CRS≤0' },
+    { id: 'S2', label: 'S2 단독: CRS(365,90) 밴드 ±50 (0선 청산)', short: 'S2 단독 (CRS ±50)',
+      rule: '진입: CRS≥50, CRS>EMA · 청산: CRS≤0' },
+    { id: 'M',  label: 'MACD 주봉: MACD(12,26,9) 시그널 교차 (주봉 마감 때만 판단)', short: 'MACD 주봉 (12,26,9)',
+      rule: '주봉 마감(월 09:00 KST) 때만 판단 · 매수: 주봉 MACD > 시그널 · 매도(롱숏이면 인버스 전환): 주봉 MACD < 시그널' },
+    { id: 'MD', label: 'MACD 일봉: MACD(12,26,9) 시그널 교차 (일봉 마감 때만 판단)', short: 'MACD 일봉 (12,26,9)',
+      rule: '일봉 마감(매일 09:00 KST) 때만 판단 · 매수: 일봉 MACD > 시그널 · 매도(롱숏이면 인버스 전환): 일봉 MACD < 시그널' },
+  ];
+  // MACD 프리셋: 4시간봉을 주(월요일 00:00 UTC = 09:00 KST 시작)·일(00:00 UTC = 09:00 KST 시작)로 묶은 봉 종가로 MACD(12,26,9)
+  const MACD_W = { fast: 12, slow: 26, sig: 9 };
+  const WEEK_S = 7 * 86400;
+  //   per·off: 기간 길이·시작(초, 1970-01-01 00:00 UTC 기준) · k: 지표 이름 (마감 여부, MACD, 시그널, 빠른 EMA, 느린 EMA)
+  const MACD_TF = {
+    M:  { per: WEEK_S, off: 4 * 86400, name: '주봉', k: ['wEnd', 'macd', 'macdSig', 'emaF', 'emaS'] },   // 1970-01-05(월) 기준
+    MD: { per: 86400,  off: 0,         name: '일봉', k: ['dEnd', 'dMacd', 'dMacdSig', 'dEmaF', 'dEmaS'] },
+  };
+  const tfNo = (tf, ms) => Math.floor((ms / 1000 - tf.off) / tf.per);
+  // 그 봉이 기간(주·일)의 마지막 봉인지: 봉이 끝나는 시각이 다음 기간으로 넘어가거나, 다음 봉이 다른 기간에서 시작
+  //   주식 일봉으로 MACD 일봉을 보면 봉 하나하나가 일봉 마감
+  const isTfEnd = (tf, ms, nextMs, barLen) => (tf.per <= 86400 && barLen !== BAR_MS)
+    || tfNo(tf, ms + barLen) !== tfNo(tf, ms) || (nextMs != null && tfNo(tf, nextMs) !== tfNo(tf, ms));
+  // 마지막 마감 봉(시작 시각 ms) 다음부터 보면 이번 주봉·일봉이 마감되는 시각(ms)
+  const nextTfClose = (tf, ms) => ((tfNo(tf, ms + barMs()) + 1) * tf.per + tf.off) * 1000;
+  // 프리셋의 MACD 지표 묶음 { end, macd, sig, emaF, emaS }
+  const macdOf = (ind, p) => { const [a, b, c, d, e] = MACD_TF[p].k; return { end: ind[a], macd: ind[b], sig: ind[c], emaF: ind[d], emaS: ind[e] }; };
+  const CRS_DIRS = [
+    { id: 'long', label: '현물 / 롱 전용 (매수·현금)' },
+    { id: 'both', label: '선물 양방향 (롱·숏)' },
+  ];
+  const CRS_PARAMS = [
+    { key: 'crsLen',    label: 'CRS 관측 봉수 (4h x 365)',       def: 365, min: 10, max: 450 },
+    { key: 'crsAvgLen', label: 'CRS 신호선 EMA 기간',            def: 90,  min: 5,  max: 300 },
+    { key: 'smmaLen',   label: 'SMMA 기간 (Wilder RMA)',         def: 7,   min: 1 },
+    { key: 'maLen',     label: 'MA 기간 (SMA)',                  def: 50,  min: 2 },
+    { key: 'slopeBars', label: 'MA50 기울기 비교 봉수 (4h x 6)', def: 6,   min: 1 },
+  ];
+  const CRS_VIS = [
+    { key: 'lines',  label: 'SMMA(7) / MA(50) 라인 표시' },
+    { key: 'regime', label: 'CRS 거시 레짐 배경 음영 표시' },
+    { key: 'labels', label: '진입 / 청산 라벨 표시' },
+    { key: 'hud',    label: 'CRS·포지션 상태 HUD 표시' },
+  ];
+  // Pine 코드에 적힌 색 그대로 (color.new(c, 투명도) → 불투명도 = 1 - 투명도/100)
+  const PINE = {
+    long: '#059669', short: '#DC2626', flat: 'rgba(100,116,139,0.8)', ma: '#2563EB', exit: '#D97706', shortExit: '#7C3AED',
+    // 배경: [r, g, b, 불투명도] — 수천 개 막대가 한 픽셀에 겹쳐도 진해지지 않게 차트 바탕색과 미리 섞어 불투명색으로 쓴다
+    bgLong: [16, 185, 129, 0.10], bgShort: [239, 68, 68, 0.10],
+    bgUp: [16, 185, 129, 0.05], bgDn: [239, 68, 68, 0.05], bgMid: [148, 163, 184, 0.04],
+    hudPosL: '#10B981', hudPosS: '#EF4444', hudGray: '#94A3B8', hudUp: '#34D399', hudDn: '#F87171', hudSub: '#CBD5E1',
+  };
+  // 백테스트용 4시간봉: 거래소·코인을 고를 때 data/ 의 파일을 <script>로 불러온다 (더블클릭으로 열어도 동작).
+  //   업비트 data/upbit-krw-<코인>-4h.js → window.UPBIT_4H[코인], 바이낸스 data/binance-<코인>usdt-4h.js → window.BINANCE_4H[코인]
+  //   미국주식 data/us-<티커>-1d.js → window.US_1D[티커], 국내주식 data/kr-<종목코드>-1d.js → window.KR_1D[종목코드] (일봉)
+  const crsData = {};   // 'ex:code' -> { candles, close, prec }
+  const crsKey = (ex = S.ex, code = S.crs.coin) => `${ex}:${code}`;
+  const crsCur = () => crsData[crsKey()];
+  const crsFile = (ex, code) => (ex === 'upbit' ? `data/upbit-krw-${code.toLowerCase()}-4h.js` : isStock(ex) ? `data/${ex}-${code.toLowerCase()}-1d.js` : `data/binance-${code.toLowerCase()}usdt-4h.js`);
+  const crsTool = (ex) => (ex === 'upbit' ? 'tools/fetch_upbit_btc_4h.py' : isStock(ex) ? 'tools/fetch_yahoo_1d.py' : 'tools/fetch_binance_4h.py');
+  const crsPair = (ex, code) => (ex === 'upbit' ? `KRW-${code}` : ex === 'us' ? `${code} (USD)` : ex === 'kr' ? `KRX ${code}` : `${code}/USDT`);
+  const crsStore = (ex) => (ex === 'upbit' ? window.UPBIT_4H : ex === 'us' ? window.US_1D : ex === 'kr' ? window.KR_1D : window.BINANCE_4H);
+  // 파일 캔들 뒤에 거래소에서 받은 최신 마감 봉(extra)을 덧붙인다
+  function buildCrsData(ex, code, extra = [], liveErr = false, forming = null) {
+    const store4h = crsStore(ex);
+    const raw = store4h && store4h[code];
+    if (!Array.isArray(raw) || raw.length < 2) return null;
+    const fileCandles = raw.map((r) => ({ ms: r[0] * 1000, time: r[0] + TZ_SHIFT, open: r[1], high: r[2], low: r[3], close: r[4] }));
+    const fileEnd = fileCandles[fileCandles.length - 1].ms;
+    const add = extra.filter((k) => k.ms > fileEnd);
+    const candles = fileCandles.concat(add);
+    const close = candles.map((k) => k.close);
+    const prec = ex === 'upbit' ? krwPrec(Math.min(...close)) : COINS.find((c) => c.code === code).prec;
+    const fu = ex === 'binance' ? fundingByBar(code, candles) : { fund: null, fundFrom: null, fundN: 0 };
+    return (crsData[crsKey(ex, code)] = { candles, close, prec, fileEnd, added: add.length, liveErr, forming, ...fu });
+  }
+  const BAR_MS = 4 * 3600 * 1000;
+  // 롱숏 탭 + 바이낸스: 인버스 = USDT-M 무기한 선물 1배 숏 (선물 수수료·펀딩비·강제 청산 반영)
+  //   펀딩비 data/binance-<코인>usdt-funding.js → window.BINANCE_FUND[코인] (tools/fetch_binance_funding.py), 그 뒤는 거래소에서 받아 붙인다
+  const FUT = { fee: 0.0005, mmr: 0.005 };   // 일반 등급 시장가 수수료 0.05%, 유지 증거금률 약 0.5%
+  const fundLive = {};
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = () => resolve(); s.onerror = () => { s.remove(); reject(new Error('missing ' + src)); };
+    document.head.append(s);
+  });
+  async function loadFunding(code) {
+    if (!(window.BINANCE_FUND && window.BINANCE_FUND[code])) {
+      try { await loadScript(`data/binance-${code.toLowerCase()}usdt-funding.js`); } catch (e) { console.error(e); }
+    }
+    const saved = (window.BINANCE_FUND && window.BINANCE_FUND[code]) || [];
+    let start = saved.length ? saved[saved.length - 1][0] * 1000 + 1 : Date.UTC(2019, 0, 1);
+    const rows = [];
+    try {
+      for (let g = 0; g < 30; g++) {
+        const res = await fetch(`https://fapi.binance.com/fapi/v1/fundingRate?symbol=${code}USDT&startTime=${start}&limit=1000`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const b = await res.json();
+        rows.push(...b.map((k) => [Math.floor(k.fundingTime / 1000), +k.fundingRate]));
+        if (b.length < 1000) break;
+        start = b[b.length - 1].fundingTime + 1;
+      }
+    } catch (e) { console.error(e); }
+    fundLive[code] = rows;
+  }
+  // 봉마다 그 봉 안(시작 < 정산 시각 ≤ 마감)에 정산된 펀딩비 합
+  function fundingByBar(code, candles) {
+    const fund = new Float64Array(candles.length), fr = ((window.BINANCE_FUND && window.BINANCE_FUND[code]) || []).concat(fundLive[code] || []);
+    let last = -1, from = null;
+    for (const [t, rate] of fr) {
+      if (t <= last) continue;
+      last = t;
+      let lo = 0, hi = candles.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (candles[mid].ms < t * 1000) lo = mid + 1; else hi = mid; }
+      const i = lo - 1;
+      if (i >= 0 && t * 1000 <= candles[i].ms + BAR_MS) { fund[i] += rate; if (from == null) from = t * 1000; }
+    }
+    return { fund, fundFrom: from, fundN: fr.length };
+  }
+  // 파일 끝(fileEndMs) 이후의 마감된 4시간봉 (진행 중인 마지막 봉은 신호가 바뀔 수 있어 뺀다)
+  async function fetchLatest4h(ex, code, fileEndMs) {
+    // 주식: 브라우저에서 바로 받을 수 있는 시세 API가 없어 저장 파일만 쓴다 (tools/fetch_yahoo_1d.py 로 갱신)
+    if (isStock(ex)) return { closed: [], forming: null };
+    const now = Date.now();
+    let rows;
+    if (ex === 'upbit') {
+      const need = Math.ceil((now - fileEndMs) / BAR_MS) + 2;
+      rows = await fetchUpbit(code, 'minutes/240', Math.min(need, 20000));
+    } else {
+      rows = [];
+      let start = fileEndMs + 1;
+      for (let guard = 0; guard < 50; guard++) {
+        let batch = null, lastErr;
+        for (let a = 0; a < HOSTS.length && !batch; a++) {
+          try {
+            const res = await fetch(`${HOSTS[(hostIdx + a) % HOSTS.length]}/api/v3/klines?symbol=${code}USDT&interval=4h&limit=1000&startTime=${start}`, { cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            batch = await res.json();
+          } catch (e) { lastErr = e; }
+        }
+        if (!batch) throw lastErr;
+        rows.push(...batch.map((r) => ({ ms: r[0], time: r[0] / 1000 + TZ_SHIFT, open: +r[1], high: +r[2], low: +r[3], close: +r[4] })));
+        if (batch.length < 1000) break;
+        start = batch[batch.length - 1][0] + 1;
+      }
+    }
+    const forming = rows.filter((k) => k.ms + BAR_MS > now).pop() || null;   // 진행 중인 봉 (차트에 흐리게만 표시)
+    return { closed: rows.filter((k) => k.ms > fileEndMs && k.ms + BAR_MS <= now), forming };
+  }
+  const crsLoading = {};
+  function loadCrsFile(ex, code) {
+    const store4h = crsStore(ex);
+    if (store4h && store4h[code]) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = crsFile(ex, code);
+      s.onload = () => resolve();
+      s.onerror = () => { s.remove(); reject(new Error('missing')); };
+      document.head.append(s);
+    });
+  }
+  function loadCrsCoin(ex, code) {
+    const key = crsKey(ex, code);
+    if (crsData[key]) return Promise.resolve(crsData[key]);
+    return (crsLoading[key] ||= (async () => {
+      try {
+        await loadCrsFile(ex, code);
+        if (ex === 'binance') await loadFunding(code);
+        if (!buildCrsData(ex, code)) throw new Error('empty');
+        // 파일 이후 지금까지의 봉은 거래소에서 받아 붙인다. 실패하면 파일 데이터만으로 보여 준다.
+        try { const r = await fetchLatest4h(ex, code, crsData[key].fileEnd); buildCrsData(ex, code, r.closed, false, r.forming); }
+        catch (e) { console.error(e); buildCrsData(ex, code, [], true); }
+        return crsData[key];
+      } catch (e) { delete crsData[key]; throw e; }
+      finally { delete crsLoading[key]; }
+    })());
+  }
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* 저장 불가 환경 */ } },
+  };
+
+  // 화면(탭): crs = CRS 하이브리드 백테스트, crsls = CRS 하이브리드 백테스트(롱숏)
+  //   롱숏 탭: 매매 방향을 양방향으로 고정. 하락 신호(롱 조건을 CRS 부호만 뒤집은 숏 조건)에 인버스 매수.
+  const VIEWS = [
+    { id: 'crs',   label: 'CRS 하이브리드 백테스트', sub: '4시간봉' },
+    { id: 'crsls', label: 'CRS 하이브리드 백테스트(롱숏)', sub: '4시간봉' },
+    { id: 'crsls2', label: 'CRS 하이브리드 백테스트(롱숏·익절)', sub: '4시간봉 · 확인용' },
+  ];
+  const S = {
+    view: VIEWS.some((v) => v.id === store.get('view')) ? store.get('view') : 'crs',
+    crs: {
+      // sel: 수익률을 그릴 프리셋(여러 개), preset: 위 그래프·매매 내역·HUD 기준 프리셋(sel 중 하나)
+      coin: 'BTC', sel: ['A'], preset: 'A', dir: 'long', capital: 10000000, quick: 'all',
+      params: Object.fromEntries(CRS_PARAMS.map((p) => [p.key, p.def])),
+      vis: { lines: true, regime: true, labels: true, hud: true },
+      from: null, to: null,   // 'YYYY-MM-DD' (내 시간대 기준, 양 끝 포함). null이면 데이터 처음/끝
+    },
+    ex: ['binance', 'us', 'kr'].includes(store.get('exchange')) ? store.get('exchange') : 'upbit',
+    fee: true,
+    show: { strat: true },   // 아래 그래프에 수익률 선 표시
+    needFit: true,
+  };
+  const isLS = () => S.view === 'crsls' || S.view === 'crsls2';   // crsls2 = 롱숏 탭 + 익절 규칙 (확인용)
+  // 롱숏·익절 탭에만: 인버스 보유 중 종가가 MA보다 TP_GAP(25%) 이상 아래면 인버스 매도(익절).
+  //   그 뒤에는 원래 프리셋이 인버스를 끝낼 때까지(원래 인버스 매도 조건) 다시 인버스 매수하지 않는다. A·C·B·S2 에만 (MACD 제외)
+  const isTP = () => S.view === 'crsls2';
+  const TP_GAP = 0.25;
+  const crsDir = () => (isLS() ? 'both' : S.crs.dir);   // 실제 계산에 쓰는 매매 방향
+  // 텔레그램 가상 계좌: 탭마다 따로 (crs = 기존 탭 paper/state.js, ls = 롱숏 탭 paper/state-ls.js)
+  const ACCT = { crs: { label: 'CRS', file: 'paper/state.js', v: 'PAPER_STATE' }, ls: { label: '롱숏', file: 'paper/state-ls.js', v: 'PAPER_STATE_LS' } };
+  const acctOf = () => (isLS() ? 'ls' : 'crs');
+  let paperSt = null;   // 지금 탭 계좌의 가상 투자 (paper/state*.js)
+  const SHORT = () => (isLS()
+    ? { pos: '인버스 보유 (INVERSE)', open: '인버스 매수', close: '인버스 매도', trade: '인버스', dir: '롱 + 인버스 (하락 신호에 인버스 매수)', side: '롱 + 인버스' }
+    : { pos: '숏 보유 (SHORT)', open: '숏(SHORT)', close: '숏청산', trade: '숏', dir: null, side: null });
+  let V = null;        // 현재 화면에 그려진 계산 결과
+  let theme = {};
+  let hovered = null;  // 'top' | 'bot' | null
+  let hoverTime = null;
+
+  const exOf = (id = S.ex) => EXCHANGES.find((e) => e.id === id);
+  const feeRate = () => (S.fee ? exOf().fee : 0);
+  // 원화 가격의 소수 자릿수 (업비트 호가 단위 기준)
+  const krwPrec = (lo) => (lo < 10 ? 3 : lo < 100 ? 2 : lo < 1000 ? 1 : 0);
+
+  /* ───────── 표시 형식 ───────── */
+  const nfCache = {};
+  const fmtNum = (v, d) => (nfCache[d] ||= new Intl.NumberFormat('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })).format(v);
+  const fmtPct = (v, unit = '%') => {
+    const r = Math.round(v * 100) / 100;
+    return (r > 0 ? '+' : r < 0 ? '−' : '') + fmtNum(Math.abs(r), 2) + unit;
+  };
+  const signClass = (v) => { const r = Math.round(v * 100); return r > 0 ? 'pos' : r < 0 ? 'neg' : 'flat'; };
+  const pad = (x) => String(x).padStart(2, '0');
+  const fmtTime = (ms, daily, full) => {
+    const d = new Date(ms);
+    const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    if (full) return `${d.getFullYear()}-${md} ${hm}`;
+    return daily ? `${d.getFullYear()}-${md}` : `${md} ${hm}`;
+  };
+  const fmtT = (ms) => fmtTime(ms, V.range.daily, V.range.full);
+  function setSigned(el, v, unit) {
+    el.textContent = fmtPct(v, unit);
+    el.classList.remove('pos', 'neg', 'flat');
+    el.classList.add(signClass(v));
+  }
+  function setPlain(el, text) {
+    el.textContent = text;
+    el.classList.remove('pos', 'neg', 'flat');
+  }
+
+  /* ───────── CRS 하이브리드: Pine 내장 함수 이식 ───────── */
+  // f_compound_risk: bar_index >= len 부터, 최근 len개 봉과의 차이 합 / 절대값 합 × 100
+  function compoundRisk(c, len) {
+    const n = c.length, out = new Array(n).fill(null);
+    for (let i = len; i < n; i++) {
+      const s = c[i];
+      let total = 0, absSum = 0;
+      for (let k = 1; k <= len; k++) { const d = s - c[i - k]; total += d; absSum += Math.abs(d); }
+      out[i] = absSum > 0 ? (total / absSum) * 100 : 0;
+    }
+    return out;
+  }
+  // ta.sma: 최근 len개 값이 모두 있어야 값이 나온다
+  function pineSma(v, len) {
+    const n = v.length, out = new Array(n).fill(null);
+    let sum = 0, cnt = 0;
+    for (let i = 0; i < n; i++) {
+      if (v[i] != null) { sum += v[i]; cnt++; }
+      if (i >= len && v[i - len] != null) { sum -= v[i - len]; cnt--; }
+      if (i >= len - 1 && cnt === len) out[i] = sum / len;
+    }
+    return out;
+  }
+  // ta.ema(alpha = 2/(len+1)), ta.rma(alpha = 1/len): 첫 값은 ta.sma, 이후 alpha*src + (1-alpha)*이전값
+  function pineSmooth(v, len, alpha) {
+    const seed = pineSma(v, len), out = new Array(v.length).fill(null);
+    let prev = null;
+    for (let i = 0; i < v.length; i++) {
+      out[i] = prev == null ? seed[i] : (v[i] == null ? null : alpha * v[i] + (1 - alpha) * prev);
+      prev = out[i];
+    }
+    return out;
+  }
+
+  let crsIndCache = { key: '', ind: null };
+  function crsIndicators(c, P) {
+    const key = crsKey() + JSON.stringify(P);
+    if (crsIndCache.key === key) return crsIndCache.ind;
+    const ind = calcCrsInd(c, P, crsCur().candles.map((k) => k.ms));
+    crsIndCache = { key, ind };
+    return ind;
+  }
+  // 주봉·일봉 MACD: 기간의 마지막 봉에서 그 기간 값으로 바뀌고, 중간 봉은 직전에 마감된 기간의 값을 그대로 가진다
+  function tfMacd(id, c, ms, barLen) {
+    const tf = MACD_TF[id], n = c.length, wEnd = new Array(n).fill(false), wIdx = [], wc = [];
+    for (let i = 0; i < n; i++) if (isTfEnd(tf, ms[i], i + 1 < n ? ms[i + 1] : null, barLen)) { wEnd[i] = true; wIdx.push(i); wc.push(c[i]); }
+    const { fast, slow, sig } = MACD_W;
+    const ef = pineSmooth(wc, fast, 2 / (fast + 1)), es = pineSmooth(wc, slow, 2 / (slow + 1));
+    const mc = wc.map((_, k) => (ef[k] == null || es[k] == null ? null : ef[k] - es[k]));
+    const sg = pineSmooth(mc, sig, 2 / (sig + 1));
+    const macd = new Array(n).fill(null), macdSig = new Array(n).fill(null), emaF = new Array(n).fill(null), emaS = new Array(n).fill(null);
+    let k = -1;
+    for (let i = 0; i < n; i++) {
+      if (k + 1 < wIdx.length && wIdx[k + 1] === i) k++;
+      if (k >= 0) { macd[i] = mc[k]; macdSig[i] = sg[k]; emaF[i] = ef[k]; emaS[i] = es[k]; }
+    }
+    return Object.fromEntries([wEnd, macd, macdSig, emaF, emaS].map((v, j) => [tf.k[j], v]));
+  }
+  function calcCrsInd(c, P, ms) {
+    const cr = compoundRisk(c, P.crsLen);
+    const crEma = pineSmooth(cr, P.crsAvgLen, 2 / (P.crsAvgLen + 1));
+    const smma = pineSmooth(c, P.smmaLen, 1 / P.smmaLen);
+    const ma = pineSma(c, P.maLen);
+    const slopeUp = [], slopeDn = [];
+    for (let i = 0; i < c.length; i++) {
+      const maPrev = i >= P.slopeBars ? ma[i - P.slopeBars] : null;
+      slopeUp.push(maPrev != null && ma[i] != null && ma[i] > maPrev);
+      slopeDn.push(maPrev != null && ma[i] != null && ma[i] < maPrev);
+    }
+    return { cr, crEma, smma, ma, slopeUp, slopeDn, close: c, ...tfMacd('M', c, ms, barMs()), ...tfMacd('MD', c, ms, barMs()) };
+  }
+
+  // 3. State Machine — Pine 코드의 분기를 순서 그대로 옮김 (봉 마감 기준)
+  // 봉 하나: 이전 포지션 pos 와 그 봉의 지표 값으로 다음 포지션
+  function crsStep(pos, r, e, s, m, up, dn, preset, longOnly, wk, mc, sg) {
+    // MACD 주봉·일봉: 주봉·일봉 마감 봉에서만 판단. MACD > 시그널 → 매수, MACD < 시그널 → 매도(롱숏·양방향이면 인버스), 같으면 그대로
+    if (MACD_TF[preset]) {
+      if (wk && mc != null && sg != null) {
+        const t = mc > sg ? 1 : mc < sg ? -1 : pos;
+        pos = t === -1 && longOnly ? 0 : t;
+      }
+      return pos;
+    }
+    const isHybA = preset === 'A', isHybC = preset === 'C', isHybB = preset === 'B', isS2Only = preset === 'S2';
+    if (r != null && e != null && s != null && m != null) {
+      // Step 1: Exit Rules
+      if (pos === 1) {
+        let exitLong = false;
+        if (isS2Only) exitLong = r <= 0.0;
+        else if (isHybC) exitLong = (s < m && r < e) || r <= 0.0;
+        else exitLong = s < m || r <= 0.0;
+        if (exitLong) pos = 0;
+      } else if (pos === -1) {
+        let exitShort = false;
+        if (isS2Only) exitShort = r >= 0.0;
+        else if (isHybC) exitShort = (s > m && r > e) || r >= 0.0;
+        else exitShort = s > m || r >= 0.0;
+        if (exitShort) pos = 0;
+      }
+      // Step 2: Entry Rules (when Flat)
+      if (pos === 0) {
+        let longCond = false, shortCond = false;
+        if (isHybA) {
+          longCond = s > m && up && r > 0.0;
+          shortCond = s < m && dn && r < 0.0;
+        } else if (isHybB) {
+          longCond = s > m && r >= 50.0 && r > e;
+          shortCond = s < m && r <= -50.0 && r < e;
+        } else if (isHybC) {
+          longCond = s > m && r >= 25.0 && r > e;
+          shortCond = s < m && r <= -25.0 && r < e;
+        } else {
+          longCond = r >= 50.0 && r > e;
+          shortCond = r <= -50.0 && r < e;
+        }
+        if (longCond) pos = 1;
+        else if (shortCond && !longOnly) pos = -1;
+      }
+    }
+    return pos;
+  }
+  function crsPositions(ind, preset, longOnly) {
+    const { cr, crEma, smma, ma, slopeUp, slopeDn } = ind, M = macdOf(ind, MACD_TF[preset] ? preset : 'M');
+    const n = cr.length, out = new Array(n);
+    let pos = 0;
+    for (let i = 0; i < n; i++) {
+      pos = crsStep(pos, cr[i], crEma[i], smma[i], ma[i], slopeUp[i], slopeDn[i], preset, longOnly, M.end[i], M.macd[i], M.sig[i]);
+      out[i] = pos;
+    }
+    return isTP() && !MACD_TF[preset] && ind.close ? applyTP(out, ind) : out;
+  }
+  // 익절 규칙을 원래 포지션(base) 위에 얹는다. 결과 배열에 .base(원래 포지션)와 .lock(마지막 봉의 대기 상태)을 붙여 둔다.
+  function applyTP(base, ind) {
+    const out = base.slice();
+    let lock = 0;
+    for (let i = 0; i < base.length; i++) {
+      if (lock && base[i] !== lock) lock = 0;          // 원래 프리셋이 인버스를 끝내면 대기 끝
+      let a = lock ? 0 : base[i];
+      if (a === -1 && ind.ma[i] != null && ind.close[i] <= ind.ma[i] * (1 - TP_GAP)) { a = 0; lock = -1; }
+      out[i] = a;
+    }
+    out.base = base; out.lock = lock;
+    return out;
+  }
+
+  // 롱숏 탭 + 바이낸스면 인버스를 선물 1배 숏으로 계산할 자료 (전체 데이터의 s~e 봉, extraHigh: 끝에 덧붙인 예상 봉의 고가)
+  const useFut = () => isLS() && S.ex === 'binance';
+  function futArgs(s, e, extraHigh) {
+    const cur = crsCur();
+    if (!useFut() || !cur || !cur.fund) return null;
+    const fund = Array.from(cur.fund.slice(s, e + 1)), high = cur.candles.slice(s, e + 1).map((k) => k.high);
+    if (extraHigh != null) { fund.push(0); high.push(extraHigh); }   // 진행 중인 봉: 펀딩비는 아직 모름
+    return { fund, high, fee: S.fee ? FUT.fee : 0, mmr: FUT.mmr };
+  }
+  // 원금 100% 투입: 포지션이 바뀐 봉의 종가에 전액 청산·진입. 숏은 레버리지 없이 진입가 대비 하락분이 수익.
+  //   fut(롱숏 탭 + 바이낸스): 숏 = USDT-M 선물 1배 숏. 숏 진입·청산 수수료는 선물 수수료, 보유 중 펀딩비를 더하고 빼며
+  //   봉 고가가 강제 청산가에 닿으면 그 숏은 0이 된다 (가격은 현물 종가, 펀딩비는 그 봉 종가 기준).
+  function simulatePos(c, pos, fee, fut = null) {
+    const n = c.length, ret = new Array(n), trades = [];
+    let eq = 1, held = 0, cur = null, peak = 1, mdd = 0, barsIn = 0;
+    const legFee = (side) => (side === -1 && fut ? fut.fee : fee);
+    for (let i = 0; i < n; i++) {
+      if (held !== 0) {
+        const r = c[i] / cur.inPrice;
+        if (held === -1 && fut) {
+          const q = cur.start / cur.inPrice;   // 숏 수량 (1배: 증거금 = 진입 금액)
+          if (!cur.liq) {
+            const liqP = (cur.start + cur.start + cur.fund) / (q * (1 + fut.mmr));
+            if (fut.high[i] >= liqP) { cur.liq = true; cur.liqIdx = i; cur.liqPrice = liqP; }
+            else cur.fund += q * c[i] * fut.fund[i];   // 펀딩비 플러스 → 숏이 받음
+          }
+          eq = cur.liq ? 0 : cur.start + q * (cur.inPrice - c[i]) + cur.fund;
+        } else eq = cur.start * (held === 1 ? r : Math.max(0, 2 - r));
+        barsIn++;
+      }
+      if (pos[i] !== held) {
+        if (held !== 0) {
+          eq *= 1 - legFee(held);
+          cur.outIdx = i; cur.outPrice = c[i]; cur.pnl = (eq / cur.base - 1) * 100;
+          trades.push(cur); cur = null;
+        }
+        if (pos[i] !== 0 && eq > 0) {   // 강제 청산으로 원금이 0이 되면 더 거래하지 않는다
+          cur = { dir: pos[i], inIdx: i, inPrice: c[i], base: eq, fund: 0, liq: false };
+          eq *= 1 - legFee(pos[i]);
+          cur.start = eq;
+        }
+        held = cur ? pos[i] : 0;
+      }
+      ret[i] = (eq - 1) * 100;
+      if (eq > peak) peak = eq;
+      mdd = Math.min(mdd, eq / peak - 1);
+    }
+    if (cur) {
+      cur.outIdx = null; cur.outPrice = c[n - 1]; cur.pnl = (eq / cur.base - 1) * 100; cur.open = true;
+      trades.push(cur);
+    }
+    return { ret, trades, final: ret[n - 1], mdd: mdd * 100, inRatio: (barsIn / n) * 100 };
+  }
+
+  // 'YYYY-MM-DD' <-> 내 시간대 자정(ms)
+  const dayStr = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const dayMs = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+  const lowerBound = (arr, ms) => { let lo = 0, hi = arr.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid].ms < ms) lo = mid + 1; else hi = mid; } return lo; };
+  const crsAll = () => crsCur().candles;
+  // 선택한 기간의 [시작, 끝] 캔들 번호 (양 끝 포함)
+  function crsSpan() {
+    const all = crsAll();
+    let s = S.crs.from ? lowerBound(all, dayMs(S.crs.from)) : 0;
+    // 가상매매: 시작할 때 마지막으로 마감돼 있던 봉의 종가를 0%로 (텔레그램 가상 투자와 같은 기준)
+    let e = S.crs.to ? lowerBound(all, dayMs(S.crs.to) + 86400000) - 1 : all.length - 1;
+    if (S.crs.quick === 'paper' && paperSt) {
+      const P = paperSt, bar = 4 * 3600 * 1000;
+      s = lowerBound(all, P.started * 1000 - bar + 1) - 1;
+      // 종료한 가상 투자: 종료할 때 마지막으로 마감돼 있던 봉까지
+      e = P.ended ? lowerBound(all, P.ended * 1000 - bar + 1) - 1 : all.length - 1;
+    }
+    return { s: Math.max(0, s), e: Math.min(all.length - 1, e) };
+  }
+  // 가상매매 기간: 텔레그램 가상 투자와 같은 체결로 계산한다 (c·pos 는 기간 첫 봉부터).
+  //   시작할 때 전략이 이미 보유 중이었으면 시작 시각의 현재가(join_price)로 따라 샀고, --wait 면 그 신호가 끝날 때까지 건너뛴다.
+  //   가상매매 프로그램이 실제 체결 기록(fills)을 남겼으면 전략을 다시 계산하지 않고 그 기록대로 포지션을 둔다.
+  let paperPending = 0;   // 기간 안에서 가상매매 프로그램이 아직 처리하지 않은 마감 봉 수 (설명 문구용)
+  function paperRecordPos(P) {
+    const all = crsAll(), s0 = crsSpan().s, n = all.length - s0, rec = new Array(n).fill(0);
+    const idxAtClose = (sec) => {   // 그 시각에 마감된 봉 (기간 첫 봉 기준 번호)
+      const k = lowerBound(all, sec * 1000 - BAR_MS) - s0;
+      return k >= 0 && k < n && all[s0 + k].ms + BAR_MS === sec * 1000 ? k : null;
+    };
+    const near = (sec) => Math.abs(sec - P.started) < 120;
+    const span = (side, a, b) => { for (let k = Math.max(0, a); k < Math.min(n, b); k++) rec[k] = side; };
+    for (const f of P.fills) {
+      const a = near(f.in_ts) ? 0 : idxAtClose(f.in_ts), b = idxAtClose(f.out_ts);
+      if (a != null) span(f.side, a, b == null ? n : b);
+    }
+    if (P.pos && P.entry) {
+      const a = near(P.entry.ts) ? 0 : idxAtClose(P.entry.ts);
+      if (a != null) span(P.pos, a, n);
+    }
+    paperPending = P.last_bar == null || P.ended ? 0 : all.slice(s0).filter((k) => k.ms > P.last_bar * 1000).length;
+    return rec;
+  }
+  function paperFix(c, pos, presetId) {
+    const P = S.crs.quick === 'paper' && paperSt;
+    if (!P || P.preset !== presetId || P.ex !== S.ex || P.coin !== S.crs.coin || !pos.length) return { c, pos };
+    if (Array.isArray(P.fills)) {
+      const rec = paperRecordPos(P), m = Math.min(rec.length, pos.length), p2 = pos.slice();
+      for (let k = 0; k < m; k++) p2[k] = rec[k];
+      // 진행 중인 봉(예상용으로 덧붙인 칸): 기록과 전략이 같은 상태면 전략의 다음 판단, 다르면 기록 상태 유지
+      for (let k = m; k < p2.length; k++) p2[k] = pos[m - 1] === rec[m - 1] ? pos[k] : rec[m - 1];
+      const joined = P.join_price != null && rec[0] !== 0;
+      const c2 = joined ? c.slice() : c; if (joined) c2[0] = P.join_price;
+      return { c: c2, pos: p2 };
+    }
+    if (pos[0] === 0) return { c, pos };   // (예전 기록 파일: 체결 기록 없음 → 전략으로 계산)
+    if (P.wait) {
+      const w = pos[0], p2 = pos.slice();
+      for (let i = 0; i < p2.length && p2[i] === w; i++) p2[i] = 0;
+      return { c, pos: p2 };
+    }
+    if (P.join_price == null) return { c, pos };
+    const c2 = c.slice(); c2[0] = P.join_price;
+    return { c: c2, pos };
+  }
+  function computeCrs() {
+    const cur = crsCur(), all = cur.candles, cAll = cur.close, coin = COINS.find((x) => x.code === S.crs.coin);
+    // 지표와 포지션 상태는 데이터 전체(기간 시작 이전 포함)로 계산해 두고, 선택 기간만 잘라 원금을 새로 넣는다.
+    const indAll = crsIndicators(cAll, S.crs.params);
+    const { s, e } = crsSpan();
+    const candles = all.slice(s, e + 1), n = candles.length, c = cAll.slice(s, e + 1);
+    const ind = Object.fromEntries(Object.entries(indAll).map(([k, arr]) => [k, arr.slice(s, e + 1)]));
+    let warm = 0;
+    if (MACD_TF[S.crs.preset]) { const sg = macdOf(indAll, S.crs.preset).sig; while (warm < cAll.length && sg[warm] == null) warm++; }   // MACD 시그널이 나오는 주·일까지
+    else while (warm < cAll.length && (indAll.cr[warm] == null || indAll.crEma[warm] == null || indAll.smma[warm] == null || indAll.ma[warm] == null)) warm++;
+    const fee = feeRate(), longOnly = crsDir() === 'long';
+    const results = {};
+    for (const p of CRS_PRESETS) {
+      const fx = paperFix(c, crsPositions(indAll, p.id, longOnly).slice(s, e + 1), p.id);
+      results[p.id] = { pos: fx.pos, ...simulatePos(fx.c, fx.pos, fee, futArgs(s, e)) };
+    }
+    const sim = results[S.crs.preset];
+    return {
+      kind: 'crs', coin: { name: coin.name, code: coin.code, prec: cur.prec },
+      range: { label: '기간', unit: tfLabel(), daily: false, full: true },
+      n, candles, timeIdx: new Map(candles.map((k, i) => [k.time, i])), span: { s, e, key: `${crsKey()}:${s}-${e}` },
+      warmMs: warm < all.length ? all[warm].ms : null, warmInside: warm > s,
+      ind, indAll, results, sim, pos: sim.pos, chg: (c[n - 1] / c[0] - 1) * 100,
+    };
+  }
+
+  /* ───────── 차트 ───────── */
+  const FONT = 'system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif';
+  function makeChart(el) {
+    return LC.createChart(el, {
+      autoSize: true,
+      layout: { fontFamily: FONT, fontSize: 12 },
+      rightPriceScale: { borderVisible: false, minimumWidth: 92, scaleMargins: { top: 0.12, bottom: 0.12 } },
+      timeScale: { timeVisible: true, secondsVisible: false, minBarSpacing: 0.01 },
+      crosshair: { mode: LC.CrosshairMode.Normal },
+      localization: { locale: 'ko-KR', dateFormat: 'yyyy-MM-dd' },
+      // 일반 휠·세로 스와이프는 페이지 스크롤에 양보한다. 확대는 Ctrl+휠(아래 직접 처리)·핀치·시간축 드래그.
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true, axisDoubleClickReset: true },
+    });
+  }
+  const top = makeChart($('chartTop'));
+  const bot = makeChart($('chartBot'));
+  let topPrec = 2;
+  top.applyOptions({ localization: { priceFormatter: (p) => fmtNum(p, topPrec) } });
+  // 시간축 십자선 날짜 상자: 날짜·시간 옆에 기간 시작부터 지난 시간
+  const crossTime = (t) => {
+    const ms = (t - TZ_SHIFT) * 1000;
+    if (!V || !V.candles.length) return fmtTime(ms);
+    return `${fmtT(ms)} · ${fmtElapsed(V.candles[0].ms, ms)}`;
+  };
+  for (const ch of [top, bot]) ch.applyOptions({ localization: { timeFormatter: crossTime } });
+  bot.applyOptions({ layout: { attributionLogo: false } }); // 라이브러리 출처 로고는 위 차트 하나만
+  // 수익률 그래프: 위쪽은 다음 봉 매매 조건 상자·최고 표시, 아래쪽은 최저 표시가 선을 가리거나 잘리지 않게 여백을 넉넉히
+  bot.priceScale('right').applyOptions({ scaleMargins: { top: 0.24, bottom: 0.16 } });
+
+  const overlay = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+  // CRS 레짐·포지션 배경 (Pine bgcolor): 보이지 않는 별도 축에 높이 1짜리 막대를 깔아 배경처럼 쓴다
+  const bgS = top.addHistogramSeries({ priceScaleId: 'bg', priceLineVisible: false, lastValueVisible: false, base: 0 });
+  top.priceScale('bg').applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
+  const candleS = top.addCandlestickSeries({ borderVisible: false });
+  const crsMaS = top.addLineSeries({ ...overlay, lineWidth: 2, color: PINE.ma });
+  const crsSmmaS = top.addLineSeries({ ...overlay, lineWidth: 2 });
+
+  const pctFormat = { type: 'custom', minMove: 0.01, formatter: (v) => fmtPct(v) };
+  // 백테스트: 선택한 프리셋마다 수익률 선 하나
+  const crsRetS = {};
+  for (const { id } of CRS_PRESETS) crsRetS[id] = bot.addLineSeries({ lineWidth: 2, priceLineVisible: false, priceFormat: pctFormat, visible: false });
+  // 진행 중인 봉을 지금 가격으로 마감했다고 보고 이어 그리는 흐린 점선 (확정 아님, 30초마다 고침)
+  const crsProvS = {};
+  for (const { id } of CRS_PRESETS) crsProvS[id] = bot.addLineSeries({ lineWidth: 2, lineStyle: LC.LineStyle.Dashed, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat: pctFormat });
+  // 다음 봉 매매 조건: 그 가격에 마감되면 수익률이 어디로 가는지 (흐린 점선 갈래)
+  const TRIG = {
+    buy:     { label: '매수', color: '#059669' },
+    sell:    { label: '매도(현금화)', color: '#D97706' },
+    invBuy:  { label: '인버스 매수', color: '#DC2626' },
+    invSell: { label: '인버스 매도', color: '#7C3AED' },
+    tpSell:  { label: '익절 인버스 매도', color: '#0891B2' },
+  };
+  const trigS = {};
+  for (const k in TRIG) trigS[k] = bot.addLineSeries({ lineWidth: 1, lineStyle: LC.LineStyle.Dotted, color: TRIG[k].color + '99', priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, priceFormat: pctFormat,
+    autoscaleInfoProvider: () => null });   // 세로축은 실제 수익률 선에만 맞춘다 (기준 점선은 화면 밖으로 나갈 수 있음)
+  // 보이지 않는 0% 기준 시리즈: 수익률 선을 꺼도 0% 선과 시간축·십자선 연동이 유지된다
+  const baseS = bot.addLineSeries({
+    color: 'rgba(0,0,0,0)', lineVisible: false, priceLineVisible: false, lastValueVisible: false,
+    crosshairMarkerVisible: false, priceFormat: pctFormat,
+  });
+  const zeroLine = baseS.createPriceLine({ price: 0, lineWidth: 1, lineStyle: LC.LineStyle.Solid, axisLabelVisible: false });
+
+  function applyTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name) => cs.getPropertyValue(name).trim();
+    theme = {
+      surface: v('--surface'), muted: v('--muted'), ink2: v('--ink-2'), grid: v('--grid'), axis: v('--axis'),
+      up: v('--up'), down: v('--down'),
+    };
+    for (const id in crsRetS) crsRetS[id].applyOptions({ color: v('--p-' + id) });
+    const faint = (hex) => { const m = /^#([0-9a-f]{6})$/i.exec(hex); return m ? `rgba(${[0, 2, 4].map((o) => parseInt(m[1].slice(o, o + 2), 16)).join(',')},0.45)` : hex; };
+    for (const id in crsProvS) crsProvS[id].applyOptions({ color: faint(v('--p-' + id)) });
+    const hair = { color: theme.muted, width: 1, style: LC.LineStyle.Solid, labelBackgroundColor: theme.ink2 };
+    const common = {
+      layout: { background: { type: LC.ColorType.Solid, color: theme.surface }, textColor: theme.muted },
+      grid: { vertLines: { color: theme.grid }, horzLines: { color: theme.grid } },
+      timeScale: { borderColor: theme.axis },
+      crosshair: { vertLine: hair, horzLine: hair },
+    };
+    top.applyOptions(common);
+    bot.applyOptions(common);
+    candleS.applyOptions({ upColor: theme.up, downColor: theme.down, wickUpColor: theme.up, wickDownColor: theme.down });
+    zeroLine.applyOptions({ color: theme.axis });
+  }
+  applyTheme();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); render(); });
+
+  // 두 차트의 가로 범위(확대·이동)를 항상 같게 유지
+  function linkRange(a, b) {
+    a.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r) b.timeScale().setVisibleLogicalRange(r); });
+  }
+  linkRange(top, bot);
+  linkRange(bot, top);
+  // fitted: 범위 전체가 화면에 꽉 차게 맞춰진 상태. 사용자가 직접 확대·이동하면 풀린다.
+  let fitted = false;
+  function fit() {
+    if (!V) return;
+    // 범위 전체를 꽉 채우되, 오른쪽 끝 시간 라벨이 잘리지 않게 약 24px만큼 여백을 둔다.
+    const w = top.timeScale().width() || 1000;
+    const nb = V.n + (V.forming ? 1 : 0);   // 진행 중인 봉까지 보이게
+    // 왼쪽에도 약 44px 여백: 첫 봉에 붙는 '최저/최고 x%' 글자가 가장자리에서 잘리지 않게
+    const r = { from: -0.5 - (44 * nb) / w, to: nb - 0.5 + (24 * nb) / w };
+    top.timeScale().setVisibleLogicalRange(r);
+    bot.timeScale().setVisibleLogicalRange(r);
+    fitted = true;
+  }
+  // 창 크기가 바뀌어도 직접 확대·이동한 적이 없으면 범위 전체가 계속 꽉 차게 다시 맞춘다.
+  new ResizeObserver(() => {
+    if (fitted) requestAnimationFrame(() => { if (fitted) fit(); });
+  }).observe($('chartTop'));
+
+  // 십자선: 마우스가 올라간 차트를 기준으로 다른 차트의 같은 시각을 가리킨다
+  function onCross(src, p) {
+    if (hovered !== src || !V) return;
+    const i = p.time == null ? undefined : V.timeIdx.get(p.time);
+    const other = src === 'top' ? bot : top;
+    if (i === undefined) {
+      hoverTime = null;
+      other.clearCrosshairPosition();
+      renderReadout(V.n - 1);
+      return;
+    }
+    hoverTime = p.time;
+    renderReadout(i);
+    if (src === 'top') {
+      if (S.show.strat) bot.setCrosshairPosition(V.sim.ret[i], p.time, crsRetS[S.crs.preset]);
+      else bot.setCrosshairPosition(0, p.time, baseS);
+    }
+    else top.setCrosshairPosition(V.candles[i].close, p.time, candleS);
+  }
+  top.subscribeCrosshairMove((p) => onCross('top', p));
+  bot.subscribeCrosshairMove((p) => onCross('bot', p));
+  let pendingZoom = null, pendingTimer = 0;
+  for (const [name, el] of [['top', $('chartTop')], ['bot', $('chartBot')]]) {
+    el.addEventListener('pointerenter', () => { hovered = name; });
+    el.addEventListener('pointerdown', () => { hovered = name; fitted = false; });
+    // Ctrl(⌘·Shift)+휠, 트랙패드 핀치: 커서 위치를 중심으로 확대·축소
+    el.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey || e.shiftKey) || !V) return;
+      e.preventDefault();
+      const ts = (name === 'top' ? top : bot).timeScale();
+      // 차트가 다음 프레임에 범위를 반영하므로, 빠르게 연달아 오는 휠 입력은 직전에 요청한 범위에서 이어서 계산한다
+      const r = pendingZoom || ts.getVisibleLogicalRange();
+      const w = ts.width();
+      if (!r || !w) return;
+      const span = r.to - r.from;
+      const next = Math.min(Math.max(span * Math.exp((e.deltaY || e.deltaX) * 0.0015), 5), Math.max(V.n * 2, 10));
+      const x = Math.min(Math.max(e.clientX - el.getBoundingClientRect().left, 0), w);
+      const anchor = r.from + span * (x / w);
+      const k = next / span;
+      pendingZoom = { from: anchor - (anchor - r.from) * k, to: anchor + (r.to - anchor) * k };
+      ts.setVisibleLogicalRange(pendingZoom);
+      clearTimeout(pendingTimer);
+      pendingTimer = setTimeout(() => { pendingZoom = null; }, 120);
+      fitted = false;
+    }, { passive: false });
+    el.addEventListener('pointerleave', () => {
+      if (hovered !== name) return;
+      hovered = null; hoverTime = null;
+      top.clearCrosshairPosition(); bot.clearCrosshairPosition();
+      if (V) renderReadout(V.n - 1);
+    });
+  }
+
+  /* ───────── 화면 그리기 ───────── */
+  let shownKey = '', crsShownSpan = '';
+
+  function render() {
+    updateCmd();
+    renderCrs();
+  }
+
+  function setTradeHead(cols) {
+    const tr = document.createElement('tr');
+    for (const c of cols) { const th = document.createElement('th'); th.textContent = c; tr.append(th); }
+    $('tradeHead').replaceChildren(tr);
+  }
+  const presetOf = (id) => CRS_PRESETS.find((p) => p.id === id);
+  const posText = (p) => (p === 1 ? '매수 보유 (LONG)' : p === -1 ? SHORT().pos : '현금 대기 (FLAT)');
+
+  // 진행 중인 4시간봉: 아직 마감 전이라 지표·수익률·신호에는 넣지 않고 위 차트에 흐리게만 그린다
+  const fade = (c, a) => {
+    const m = /^#([0-9a-f]{6})$/i.exec(c || '');
+    return m ? `rgba(${[0, 2, 4].map((o) => parseInt(m[1].slice(o, o + 2), 16)).join(',')},${a})` : c;
+  };
+  function paintForming() {
+    const f = V && V.forming;
+    if (!f) return;
+    const c = fade(f.close >= f.open ? theme.up : theme.down, 0.35);
+    candleS.update({ time: f.time, open: f.open, high: f.high, low: f.low, close: f.close, color: c, wickColor: c, borderColor: c });
+  }
+  function paintFormingText() {
+    const { candles, n } = V, last = candles[n - 1], f = V.forming;
+    $('price').textContent = fmtNum(f ? f.close : last.close, V.coin.prec);
+    $('chgLabel').textContent = `${fmtTime(candles[0].ms, true)} ~ ${fmtTime(last.ms, true)} (${fmtNum(n, 0)}개 캔들)`
+      + (f ? ` · 현재가는 진행 중인 ${fmtTime(f.ms).slice(-5)} 봉(흐린 봉, ${fmtTime(f.ms + BAR_MS).slice(-5)} 마감) 기준 · 수익률·신호는 마감된 봉까지` : '');
+  }
+  // 아래 수익률 그래프: 진행 중인 봉이 지금 가격으로 마감된다고 보고 계산한 예상 수익률을 흐린 점선으로 잇는다.
+  //   지표·포지션은 확정 계산과 같은 함수에 "마감된 봉 + 진행 중인 봉(현재가)"을 넣어 구한다. 확정 수익률·신호·표에는 넣지 않는다.
+  let provCache = { key: '', prov: null };
+  function calcProvisional(f) {
+    const cur = crsCur(), { s } = V.span;
+    const key = `${crsKey()}|${S.view}|${S.crs.dir}|${S.fee}|${JSON.stringify(S.crs.params)}|${s}|${f.ms}|${f.close}`;
+    if (provCache.key === key) return provCache.prov;
+    const cExt = cur.close.concat(f.close), indExt = calcCrsInd(cExt, S.crs.params, cur.candles.map((k) => k.ms).concat(f.ms));
+    const cSpan = cExt.slice(s), longOnly = crsDir() === 'long', fee = feeRate(), prov = {}, fut = futArgs(s, cur.close.length - 1, Math.max(f.high, f.close));
+    for (const p of CRS_PRESETS) {
+      const fx = paperFix(cSpan, crsPositions(indExt, p.id, longOnly).slice(s), p.id);
+      const r = simulatePos(fx.c, fx.pos, fee, fut);
+      prov[p.id] = { ret: r.ret[r.ret.length - 1], pos: fx.pos[fx.pos.length - 1] };
+    }
+    provCache = { key, prov };
+    return prov;
+  }
+  function paintProvisional() {
+    if (!V) return;
+    const f = V.forming, sub = $('tStratSub'), now = V.pos[V.n - 1];
+    sub.textContent = '마지막 봉: ' + posText(now);
+    if (!f || !S.show.strat) { for (const id in crsProvS) crsProvS[id].setData([]); paintTriggers(); return; }
+    const prov = calcProvisional(f), last = V.candles[V.n - 1];
+    for (const p of CRS_PRESETS) {
+      const on = S.crs.sel.includes(p.id);
+      crsProvS[p.id].setData(on ? [{ time: last.time, value: V.results[p.id].ret[V.n - 1] }, { time: f.time, value: prov[p.id].ret }] : []);
+    }
+    const P = prov[S.crs.preset];
+    sub.textContent += ` · 진행 중 ${fmtTime(f.ms).slice(-5)} 봉(점선)을 현재가로 보면 ${fmtPct(P.ret)}`
+      + (P.pos !== now ? ` → 이대로 ${fmtTime(f.ms + BAR_MS).slice(-5)}에 마감되면 ${posText(P.pos)}` : '');
+    paintTriggers();
+  }
+
+  // 진행 중인 봉의 종가가 얼마 이상·이하면 매매 신호가 나는지: 그 봉 하나만 지표를 이어서 계산해(앞 봉들은 그대로) 경계 가격을 이분 탐색
+  let trigCache = { key: '', list: null };
+  function calcTriggers() {
+    const cur = crsCur(), c = cur.close, n = c.length, P = S.crs.params, preset = S.crs.preset, longOnly = crsDir() === 'long';
+    const key = `${crsKey()}|${S.view}|${S.crs.dir}|${S.fee}|${JSON.stringify(P)}|${preset}|${V.span.s}|${n}`;
+    if (trigCache.key === key) return trigCache.list;
+    const ind = crsIndicators(c, P), posAll = crsPositions(ind, preset, longOnly), pos0 = posAll[n - 1];
+    const tpOn = !!posAll.base, pb0 = tpOn ? posAll.base[n - 1] : pos0, lock = tpOn ? posAll.lock : 0;   // 익절 탭: 원래 포지션 기준으로 경계 계산
+    const aE = 2 / (P.crsAvgLen + 1), aS = 1 / P.smmaLen, eP = ind.crEma[n - 1], sP = ind.smma[n - 1];
+    const maPrev = n - P.slopeBars >= 0 ? ind.ma[n - P.slopeBars] : null;
+    let maSum = 0; for (let k = 1; k < P.maLen; k++) maSum += c[n - k];
+    // MACD 주봉·일봉: 진행 중인 봉이 주·일의 마지막 봉일 때만 그 종가로 이번 주·일 MACD 를 이어서 계산
+    const tf = MACD_TF[preset], all = cur.candles, nextMs = all[n - 1].ms + barMs(), wk = !!tf && isTfEnd(tf, nextMs, null, barMs());
+    const aF = 2 / (MACD_W.fast + 1), aSl = 2 / (MACD_W.slow + 1), aG = 2 / (MACD_W.sig + 1);
+    const stepM = (x) => {
+      const MI = macdOf(ind, preset), fP = MI.emaF[n - 1], sP2 = MI.emaS[n - 1], gP = MI.sig[n - 1];
+      if (!wk || fP == null || sP2 == null || gP == null) return pos0;
+      const mc = aF * x + (1 - aF) * fP - (aSl * x + (1 - aSl) * sP2);
+      return crsStep(pos0, null, null, null, null, false, false, preset, longOnly, true, mc, aG * mc + (1 - aG) * gP);
+    };
+    const step = tf ? stepM : (x) => {
+      let tot = 0, abs = 0;
+      for (let k = 1; k <= P.crsLen; k++) { const d = x - c[n - k]; tot += d; abs += Math.abs(d); }
+      const r = abs > 0 ? (tot / abs) * 100 : 0;
+      const e = eP == null ? null : aE * r + (1 - aE) * eP, s = sP == null ? null : aS * x + (1 - aS) * sP, m = (maSum + x) / P.maLen;
+      return crsStep(pb0, r, e, s, m, maPrev != null && m > maPrev, maPrev != null && m < maPrev, preset, longOnly);
+    };
+    const last = c[n - 1], lo = last * 0.5, hi = last * 2, list = [];
+    // 가격이 오를수록 다음 포지션은 -1 → 0 → 1 쪽으로만 바뀐다(조건이 모두 가격에 단조) → 경계마다 이분 탐색
+    const edge = (level) => {
+      if (step(lo) >= level || step(hi) < level) return null;
+      let a = lo, b = hi;
+      for (let it = 0; it < 60; it++) { const mid = (a + b) / 2; if (step(mid) >= level) b = mid; else a = mid; }
+      return b;
+    };
+    const cSpan = c.slice(V.span.s), posSpan = posAll.slice(V.span.s);
+    const retAt = (x, p) => { const fx = paperFix(cSpan.concat(x), posSpan.concat(p), preset), r = simulatePos(fx.c, fx.pos, feeRate(), futArgs(V.span.s, n - 1, x)); return r.ret[r.ret.length - 1]; };
+    const add = (type, price, above, p, note) => list.push({ type, price, above, to: p, ret: retAt(price, p), note });
+    const b1 = edge(0), b2 = edge(1);   // b1: 이보다 아래면 -1 / b2: 이 이상이면 1
+    // 롱 보유 → 매도 기준만, 인버스 보유 → 인버스 매도 기준만, 현금 대기 → 매수·인버스 매수 기준
+    // 범위 안 어떤 가격으로 마감돼도 청산되는 경우(price=null)도 알려 준다
+    let extra = null;
+    if (tpOn && lock === -1) {   // 익절 후 대기: 실제는 현금, 원래 프리셋은 아직 인버스
+      if (b2 != null) add('buy', b2, true, 1);
+      extra = `익절 후 대기 중 · 원래 인버스 매도 조건` + (b1 != null ? `(종가 ${fmtNum(b1, cur.prec)} 이상)` : '') + `이 나와야 다시 인버스 매수할 수 있습니다`;
+    } else if (pos0 === 1) {
+      if (b2 != null) add('sell', b2, false, step(b2 * 0.9999));
+      else if (step(hi) < 1) list.push({ type: 'sell', price: null, to: step(last), ret: retAt(last, step(last)) });
+    } else if (pos0 === -1) {
+      if (b1 != null) add('invSell', b1, true, step(b1));
+      else if (step(lo) >= 0) list.push({ type: 'invSell', price: null, to: step(last), ret: retAt(last, step(last)) });
+      if (tpOn) add('tpSell', (1 - TP_GAP) * maSum / (P.maLen - (1 - TP_GAP)), false, 0, 'MA(50)보다 25% 아래');
+    } else {
+      if (b2 != null) add('buy', b2, true, 1);
+      if (b1 != null) add('invBuy', b1, false, -1);
+    }
+    trigCache = { key, list: { pos0, list, extra, noWeek: !!tf && !wk, nextWeekEnd: tf ? nextTfClose(tf, all[n - 1].ms) : null, tfName: tf && tf.name } };
+    return trigCache.list;
+  }
+  const trigEl = document.createElement('div'); trigEl.className = 'trig'; $('chartBot').append(trigEl);
+  function paintTriggers() {
+    const f = V && V.forming, show = f && S.show.strat;
+    if (!show) { for (const k in trigS) trigS[k].setData([]); trigEl.hidden = true; return; }
+    const { pos0, list } = calcTriggers(), last = V.candles[V.n - 1], r0 = V.results[S.crs.preset].ret[V.n - 1], prec = V.coin.prec;
+    for (const k in trigS) {
+      const t = list.find((x) => x.type === k);
+      trigS[k].setData(t ? [{ time: last.time, value: r0 }, { time: f.time, value: t.ret }] : []);
+    }
+    const close = fmtTime(f.ms + BAR_MS).slice(-5), frag = document.createDocumentFragment();
+    const h = document.createElement('div'); h.className = 'trig-h';
+    h.textContent = `${close} 마감 봉 매매 조건 · ${presetOf(S.crs.preset).short.split(' (')[0]} · 지금 ${posText(pos0).split(' (')[0]} · 현재가 ${fmtNum(f.close, prec)}`;
+    frag.append(h);
+    const tg = calcTriggers();
+    if (tg.noWeek) {
+      const d = document.createElement('div');
+      d.textContent = `이번 봉은 ${tg.tfName} 마감 봉이 아니라 매매 판단이 없습니다 (그대로 ${posText(pos0).split(' (')[0]}) · 다음 판단: ${fmtTime(tg.nextWeekEnd)} 마감 봉`;
+      frag.append(d);
+    }
+    if (tg.extra) { const d = document.createElement('div'); d.textContent = tg.extra; frag.append(d); }
+    if (tg.noWeek) {
+      // (위에서 안내함)
+    } else if (!list.length) {
+      const d = document.createElement('div'); d.textContent = `현재가 −50% ~ +100% 안에서는 매매 신호가 나지 않습니다 (그대로 ${posText(pos0).split(' (')[0]})`; frag.append(d);
+    }
+    for (const t of list.sort((a, b) => (b.price || 0) - (a.price || 0))) {
+      const d = document.createElement('div'), dot = document.createElement('i');
+      dot.style.background = TRIG[t.type].color;
+      if (t.price == null) {
+        d.append(dot, document.createTextNode(`${TRIG[t.type].label}: 현재가 −50% ~ +100% 안 어느 가격으로 마감돼도 신호가 납니다 → 현재가 기준 수익률 ${fmtPct(t.ret)}`));
+        frag.append(d); continue;
+      }
+      const gap = (t.price / f.close - 1) * 100;
+      d.append(dot, document.createTextNode(`${TRIG[t.type].label}${t.note ? ` (${t.note})` : ''}: 종가 ${fmtNum(t.price, prec)} ${t.above ? '이상' : '이하'} `));
+      const g = document.createElement('b'); g.textContent = `(현재가 ${fmtPct(gap)})`; g.className = signClass(gap);
+      d.append(g, document.createTextNode(` → 수익률 ${fmtPct(t.ret)}`));
+      frag.append(d);
+    }
+    trigEl.replaceChildren(frag);
+    trigEl.hidden = false;
+  }  // 30초마다 진행 중인 봉을 새로 받는다. 그 봉이 마감돼 새 봉이 시작됐으면 데이터를 다시 받아 수익률·신호에 반영한다.
+  async function refreshForming() {
+    const key = crsKey(), cur = crsCur();
+    if (document.hidden || !cur || isStock() || document.body.classList.contains('busy')) return;
+    let latest;
+    try {
+      latest = S.ex === 'upbit' ? (await fetchUpbit(S.crs.coin, 'minutes/240', 1)).pop() : (await fetchKlines(S.crs.coin + 'USDT', '4h', 1)).pop();
+    } catch { return; }
+    if (!latest || key !== crsKey()) return;
+    // 알고 있던 마지막 봉(진행 중인 봉, 없으면 마지막 마감 봉)보다 새 봉이 나왔으면 = 봉이 마감됐거나 새 봉이 시작됨 → 다시 받기
+    const ref = cur.forming ? cur.forming.ms : cur.candles[cur.candles.length - 1].ms;
+    if (latest.ms > ref) {
+      delete crsData[key]; syncedCoin = '';
+      load();
+      return;
+    }
+    cur.forming = latest;
+    if (V && V.forming) { V.forming = latest; paintForming(); paintFormingText(); paintProvisional(); }
+  }
+  setInterval(refreshForming, 30000);
+
+  function renderCrs() {
+    if (!crsCur()) return;
+    const span = crsSpan();
+    if (span.e - span.s < 1) {
+      setStatus('error', '선택한 기간에 캔들이 2개 이상 있어야 합니다 · 기간을 다시 골라 주세요');
+      return;
+    }
+    V = computeCrs();
+    const { ind, pos, candles, n } = V, vis = S.crs.vis, preset = presetOf(S.crs.preset);
+    const newSpan = shownKey !== 'crs' || crsShownSpan !== V.span.key;
+
+    if (shownKey !== 'crs') {
+      shownKey = 'crs';
+      top.applyOptions({ timeScale: { timeVisible: true } });
+      bot.applyOptions({ timeScale: { timeVisible: true } });
+      top.priceScale('right').applyOptions({ mode: LC.PriceScaleMode.Logarithmic });
+      setTradeHead(['#', '방향', '진입 시각', '진입가', '청산 시각', '청산가', '수익률']);
+    }
+    if (newSpan) {
+      crsShownSpan = V.span.key;
+      const prec = V.coin.prec;
+      topPrec = prec;
+      const priceFormat = { type: 'price', precision: prec, minMove: 10 ** -prec };
+      for (const s of [candleS, crsSmmaS, crsMaS]) s.applyOptions({ priceFormat });
+      candleS.setData(candles.map((k) => ({ time: k.time, open: k.open, high: k.high, low: k.low, close: k.close })));
+    }
+    V.forming = span.e === crsAll().length - 1 ? crsCur().forming : null;   // 기간이 지금까지일 때만
+    paintForming();
+
+    // 4. Main Chart Overlay Visuals
+    const sh = theme.surface.replace('#', '');
+    const surf = [0, 2, 4].map((o) => parseInt(sh.slice(o, o + 2), 16));
+    const mix = ([r, g, b, a]) => `rgb(${[r, g, b].map((v, j) => Math.round(v * a + surf[j] * (1 - a))).join(',')})`;
+    const BG = { long: mix(PINE.bgLong), short: mix(PINE.bgShort), up: mix(PINE.bgUp), dn: mix(PINE.bgDn), mid: mix(PINE.bgMid) };
+    const smmaData = [], maData = [], bgData = [];
+    for (let i = 0; i < n; i++) {
+      const t = candles[i].time;
+      if (vis.lines && ind.smma[i] != null) smmaData.push({ time: t, value: ind.smma[i], color: pos[i] === 1 ? PINE.long : pos[i] === -1 ? PINE.short : PINE.flat });
+      if (vis.lines && ind.ma[i] != null) maData.push({ time: t, value: ind.ma[i] });
+      if (vis.regime && ind.cr[i] != null) {
+        const r = ind.cr[i];
+        const color = pos[i] === 1 ? BG.long : pos[i] === -1 ? BG.short : r >= 50 ? BG.up : r <= -50 ? BG.dn : BG.mid;
+        bgData.push({ time: t, value: 1, color });
+      }
+    }
+    crsSmmaS.setData(smmaData);
+    crsMaS.setData(maData);
+    bgS.setData(bgData);
+
+    updateCrsMarkers(true);
+    const both = crsDir() === 'both';
+    $('keyShort').hidden = $('keyShortX').hidden = !both;
+    $('keyShortTxt').textContent = SHORT().open; $('keyShortXTxt').textContent = SHORT().close;
+    $('dirSeg').hidden = isLS(); $('dirFixed').hidden = !isLS(); $('futNote').hidden = !useFut(); $('tpNote').hidden = !isTP();
+
+    // 아래 그래프
+    const line = (arr) => arr.map((v, i) => ({ time: candles[i].time, value: v }));
+    baseS.setData(candles.map((k) => ({ time: k.time, value: 0 })));
+    for (const p of CRS_PRESETS) {
+      const on = S.crs.sel.includes(p.id);
+      crsRetS[p.id].setData(on ? line(V.results[p.id].ret) : []);
+      crsRetS[p.id].applyOptions({ visible: on && S.show.strat, lineWidth: p.id === S.crs.preset && S.crs.sel.length > 1 ? 3 : 2 });
+      // 기간 안 최고점·최저점 (같은 값이면 처음 닿은 봉)
+      const mk = [];
+      if (on && n > 1) {
+        const r = V.results[p.id].ret, col = getComputedStyle(document.documentElement).getPropertyValue('--p-' + p.id).trim();
+        let hi = 0, lo = 0;
+        for (let i = 1; i < n; i++) { if (r[i] > r[hi]) hi = i; if (r[i] < r[lo]) lo = i; }
+        const tag = S.crs.sel.length > 1 ? p.id + ' ' : '';
+        // 마지막 확정 봉: 오른쪽 끝이라 차트 글자는 잘리므로, 점만 찍고 글자는 점 왼쪽에 따로 붙인다(drawLastLabel)
+        const L = n - 1;
+        if (r[hi] !== r[lo]) {
+          mk.push({ time: candles[hi].time, position: 'aboveBar', shape: 'arrowDown', color: col, text: `${tag}최고 ${fmtPct(r[hi])}` });
+          mk.push({ time: candles[lo].time, position: 'belowBar', shape: 'arrowUp', color: col, text: `${tag}최저 ${fmtPct(r[lo])}` });
+        }
+        if (p.id === S.crs.preset) mk.push({ time: candles[L].time, position: 'inBar', shape: 'circle', color: col, size: 0.6 });
+        mk.sort((a, b) => a.time - b.time);
+      }
+      crsRetS[p.id].setMarkers(mk);
+    }
+    calcPeriodMarks(); drawPeriodMarks(); requestAnimationFrame(drawPeriodMarks);   // 세로축이 다시 잡힌 뒤 한 번 더
+    const focusColor = `var(--p-${S.crs.preset})`;
+    $('stratKey').style.background = $('tStratKey').style.background = focusColor;
+    $('stratName').textContent = S.crs.sel.length > 1 ? `지표 매매 (${S.crs.sel.length}개)` : '지표 매매';
+    $('tStratLabel').textContent = S.crs.sel.length > 1 ? `${preset.short} 수익률` : '지표 매매 수익률';
+    $('btnStrat').setAttribute('aria-pressed', String(S.show.strat));
+
+    // 위 카드
+    const last = candles[n - 1];
+    $('coinName').textContent = V.coin.name;
+    $('coinPair').textContent = `${crsPair(S.ex, V.coin.code)} · ${exOf().label}${isStock() ? '' : ' 현물'} · ${tfLabel()}`;
+    $('priceUnit').textContent = exOf().quote;
+    setSigned($('chg'), V.chg);
+    paintFormingText();
+    renderHud();
+
+    // 프리셋 카드의 최종 수익률
+    for (const p of CRS_PRESETS) setSigned($('pr-' + p.id), V.results[p.id].final);
+
+    // 아래 카드
+    const sim = V.sim;
+    setSigned($('tStrat'), sim.final);
+    paintProvisional();   // '마지막 봉: …' + 진행 중인 봉 예상 (흐린 점선)
+    const closed = sim.trades.filter((t) => !t.open), wins = closed.filter((t) => t.pnl > 0).length;
+    setPlain($('tTrades'), sim.trades.length + '회');
+    $('tTradesSub').textContent = closed.length ? `승률 ${Math.round((wins / closed.length) * 100)}% (${wins}/${closed.length})` : '청산까지 끝난 거래 없음';
+    const multi = S.crs.sel.length > 1
+      ? `선택한 프리셋 ${S.crs.sel.length}개(${S.crs.sel.map((id) => presetOf(id).short.split(' (')[0]).join(', ')})를 각각 따로 매매한 수익률을 선 색으로 구분해 그렸습니다. 위 그래프·매매 내역·수익률 칸은 「${preset.short}」 기준이고, 비교표에서 행을 누르면 기준이 바뀝니다. `
+      : '';
+    const P = S.crs.quick === 'paper' && paperSt;
+    const paperTxt = P
+      ? (P.ended
+          ? `종료한 텔레그램 가상 투자(${fmtTime(P.started * 1000)} 시작 ~ ${fmtTime(P.ended * 1000)} 종료)의 결과입니다. 시작·종료 때 마지막으로 마감돼 있던 봉 사이를 보여 주며, 시작 봉 종가를 0%로 두었습니다. 다음 가상 투자를 시작하면 그것으로 바뀝니다. `
+          : `텔레그램 가상 투자(${fmtTime(P.started * 1000)} 시작) 이후 지금까지의 결과입니다. 시작 때 마지막으로 마감돼 있던 봉의 종가를 0%로 두었습니다. `)
+        + ([P.preset !== S.crs.preset && `가상 투자는 ${presetOf(P.preset).short}인데 지금 ${preset.short} 기준으로 보고 있습니다.`,
+            (P.coin !== S.crs.coin || P.ex !== S.ex) && `가상 투자는 ${exOf(P.ex).label} ${crsPair(P.ex, P.coin)}인데 지금 다른 코인·거래소를 보고 있습니다.`,
+            P.dir !== crsDir() && '매매 방향이 가상 투자와 다릅니다.',
+            Array.isArray(P.fills) && P.preset === S.crs.preset && P.coin === S.crs.coin && P.ex === S.ex
+              && ('매수·매도 표시와 수익률은 전략을 다시 계산하지 않고 가상매매 프로그램의 실제 체결 기록(텔레그램 알림과 같은 것)대로 그렸습니다.'
+                + (paperPending ? ` 마지막 ${paperPending}개 봉은 가상매매 프로그램이 아직 처리하지 않아(마감 직후이거나 프로그램이 꺼져 있음) 지금 포지션을 그대로 들고 있는 것으로 보여 줍니다.` : '')),
+            P.wait && P.preset === S.crs.preset && '가상 투자는 --wait로 시작해서, 시작 때의 보유 신호는 건너뛰고 계산했습니다.',
+            !P.wait && P.join_price != null && P.preset === S.crs.preset && `시작 때 전략이 이미 보유 중이라 시작 시각의 현재가(${fmtNum(P.join_price, V.coin.prec)})로 따라 산 것으로 계산했습니다.`,
+           ].filter(Boolean).join(' ') + ' ').trimStart()
+      : '';
+    $('desc').textContent = paperTxt + multi + `「${preset.label}」 · ${SHORT().dir || CRS_DIRS.find((d) => d.id === S.crs.dir).label} · 원금 100% 투입. 기간 첫 캔들(${fmtTime(candles[0].ms, true)}) 종가를 0%로 둔 누적 수익률입니다. ` + (V.warmInside
+      ? `지표가 준비되는 ${V.warmMs ? fmtTime(V.warmMs, true) : '—'}까지는 현금으로 대기합니다.`
+      : '지표는 기간 시작 이전 데이터까지 써서 미리 계산해 두었고, 시작 시점에 이미 매수 상태라면 첫 캔들 종가에 바로 매수한 것으로 칩니다.');
+    renderCompare();
+    renderTrades();
+    renderSignals();
+
+    const hi = hoverTime == null ? undefined : V.timeIdx.get(hoverTime);
+    renderReadout(hi === undefined ? n - 1 : hi);
+    setStatus('live', `${exOf().label} ${crsPair(S.ex, V.coin.code)} ${tfLabel()} ·${fmtTime(candles[0].ms, true)} ~ ${fmtTime(last.ms, true)}`);
+  }
+
+  // 진입·청산 라벨: 한 화면에 봉이 너무 많으면(전체 기간 등) 글자를 빼고 작은 표시만 남긴다. 확대하면 글자가 나온다.
+  let markerDense = null;
+  function updateCrsMarkers(force) {
+    if (!V) return;
+    const r = top.timeScale().getVisibleLogicalRange(), bars = r ? r.to - r.from : Infinity;
+    // 보이는 봉 수에 따라: 가까우면 글자까지, 1년 안팎은 큰 표시만(글자는 겹쳐서 생략), 수년치는 작게
+    const tier = bars <= 900 ? 'near' : bars <= 3500 ? 'mid' : 'far';
+    if (!force && tier === markerDense) return;
+    markerDense = tier;
+    const markers = [], pos = V.pos, candles = V.candles, sw = SHORT();
+    if (S.crs.vis.labels) {
+      const txt = (s) => (tier === 'near' ? s : undefined), size = tier === 'near' ? 1.3 : tier === 'mid' ? 1.4 : 0.8;
+      for (let i = 0; i < V.n; i++) {
+        const prev = i > 0 ? pos[i - 1] : 0, p = pos[i], t = candles[i].time;
+        if (p === prev) continue;
+        // 같은 봉에서 롱↔인버스로 바로 바뀌면 청산 표시와 진입 표시를 둘 다 그린다 (청산 → 진입 순서)
+        if (prev === 1) markers.push({ time: t, position: 'aboveBar', shape: 'circle', color: PINE.exit, text: txt('현금화'), size });
+        if (prev === -1) markers.push({ time: t, position: 'belowBar', shape: 'square', color: PINE.shortExit, text: txt(sw.close), size });
+        if (p === 1) markers.push({ time: t, position: 'belowBar', shape: 'arrowUp', color: PINE.long, text: txt('매수(LONG)'), size });
+        if (p === -1) markers.push({ time: t, position: 'aboveBar', shape: 'arrowDown', color: PINE.short, text: txt(sw.open), size });
+      }
+    }
+    candleS.setMarkers(markers);
+  }
+  top.timeScale().subscribeVisibleLogicalRangeChange(() => updateCrsMarkers(false));
+
+  // 수익률 그래프의 기간 구분선: 선택한 기간 안에 시작점이 있는 '최근 N…' 기간마다 세로 점선
+  const pmarkEl = document.createElement('div'); pmarkEl.className = 'pmarks'; $('chartBot').append(pmarkEl);
+  let pmarks = [], pmarksKey = '';
+  function calcPeriodMarks() {
+    pmarks = []; pmarksKey = V ? V.span.key : '';
+    if (!V || !crsCur()) return;
+    const all = crsAll(), { s, e } = V.span;
+    for (const p of PERIODS) {
+      if (!p.back) continue;
+      const idx = lowerBound(all, dayMs(periodStart(p)));
+      if (idx > s && idx <= e) pmarks.push({ label: p.label, time: all[idx].time, i: idx - s });
+    }
+  }
+  function drawPeriodMarks() {
+    if (V && pmarksKey !== V.span.key) calcPeriodMarks();   // 기간이 바뀌는 도중이면 새 기간으로 다시
+    const ts = bot.timeScale(), w = ts.width(), frag = document.createDocumentFragment();
+    pmarks.forEach((m, k) => {
+      const x = ts.timeToCoordinate(m.time);
+      if (x == null || x < 0 || x > w) return;
+      const d = document.createElement('div'); d.className = 'pmark'; d.style.left = Math.round(x) + 'px';
+      const t = document.createElement('span'); t.style.top = (4 + (k % 3) * 18) + 'px';
+      const r = V && S.show.strat ? V.results[S.crs.preset].ret[m.i] : null;
+      t.textContent = m.label.replace('최근 ', '');
+      t.title = `${m.label} 시작 봉 ${fmtT(V.candles[m.i].ms)}` + (r == null ? '' : ` · 그때 수익률 ${fmtPct(r)}`);
+      d.append(t); frag.append(d);
+    });
+    pmarkEl.replaceChildren(frag);
+    drawLastLabel();
+  }
+  // 마지막 확정 수익률 글자: 선택한 프리셋 선의 마지막 확정 점 왼쪽 위에
+  const lastEl = document.createElement('div'); lastEl.className = 'lastlbl'; $('chartBot').append(lastEl);
+  function drawLastLabel() {
+    if (!V || !S.show.strat || V.n < 2) { lastEl.hidden = true; return; }
+    const L = V.n - 1, v = V.results[S.crs.preset].ret[L], ser = crsRetS[S.crs.preset];
+    const x = bot.timeScale().timeToCoordinate(V.candles[L].time), y = ser.priceToCoordinate(v);
+    if (x == null || y == null || x < 0 || x > bot.timeScale().width()) { lastEl.hidden = true; return; }
+    lastEl.textContent = `마지막 확정 ${fmtPct(v)} (${fmtTime(V.candles[L].ms + barMs()).slice(isStock() ? 0 : -5)} 마감)`;
+    lastEl.style.color = `var(--p-${S.crs.preset})`;
+    lastEl.hidden = false;
+    // 글자 상자를 점 왼쪽 위·아래 중 선과 덜 겹치는 쪽에 둔다 (상자 가로 구간에서 선의 y를 4px 간격으로 보간해 검사)
+    const w = lastEl.offsetWidth, h = lastEl.offsetHeight, ts = bot.timeScale(), r = V.results[S.crs.preset].ret;
+    const pts = [];
+    for (let i = L; i >= 0; i--) {
+      const px = ts.timeToCoordinate(V.candles[i].time), py = ser.priceToCoordinate(r[i]);
+      if (px == null || py == null) break;
+      pts.push([px, py]);
+      if (px < x - w - 20) break;
+    }
+    const lineY = (qx) => { for (let k = 0; k < pts.length - 1; k++) { const [x1, y1] = pts[k], [x0, y0] = pts[k + 1]; if (qx >= x0 && qx <= x1) return x1 === x0 ? y1 : y0 + ((y1 - y0) * (qx - x0)) / (x1 - x0); } return null; };
+    // 최고·최저 표시(화살표 + 글자)도 피한다
+    const n = V.n; let hi = 0, lo = 0;
+    for (let i = 1; i < n; i++) { if (r[i] > r[hi]) hi = i; if (r[i] < r[lo]) lo = i; }
+    const boxes = [];
+    if (r[hi] !== r[lo]) for (const [i, up] of [[hi, true], [lo, false]]) {
+      const bx = ts.timeToCoordinate(V.candles[i].time), by = ser.priceToCoordinate(r[i]);
+      if (bx != null && by != null) boxes.push([bx - 55, bx + 55, up ? by - 40 : by, up ? by : by + 40]);
+    }
+    const hits = (top) => {
+      let c = 0;
+      for (let qx = x - 10 - w; qx <= x - 4; qx += 4) { const ly = lineY(qx); if (ly != null && ly >= top - 3 && ly <= top + h + 3) c++; }
+      for (const [x0, x1, y0, y1] of boxes) if (x - 8 - w < x1 && x - 8 > x0 && top < y1 && top + h > y0) c += 100;
+      return c;
+    };
+    const cands = [y - 6 - h, y + 6, y - 14 - 2 * h, y + 14 + h, y + 22 + 2 * h, y - 22 - 3 * h];   // 위, 아래, 더 위, 더 아래, …
+    let best = cands[0], bestHits = Infinity;
+    for (const top of cands) { if (top < 0 || top + h > bot.paneSize().height) continue; const c = hits(top); if (c < bestHits) { best = top; bestHits = c; } if (c === 0) break; }
+    lastEl.style.left = Math.round(x - 8 - w) + 'px'; lastEl.style.top = Math.round(best) + 'px';
+  }
+  bot.timeScale().subscribeVisibleLogicalRangeChange(drawPeriodMarks);
+  bot.timeScale().subscribeSizeChange(drawPeriodMarks);
+
+  // 5. Real-Time Status HUD (마지막 봉 기준, Pine과 같은 문구·색)
+  function renderHud() {
+    const box = $('hud');
+    box.hidden = !S.crs.vis.hud;
+    if (!S.crs.vis.hud) return;
+    const i = V.n - 1, { cr: crA, crEma, slopeUp, slopeDn } = V.ind, cr = crA[i], p = V.pos[i];
+    const rows = [
+      ['전략 모드', presetOf(S.crs.preset).short, '#ffffff'],
+      ['현재 상태', posText(p), p === 1 ? PINE.hudPosL : p === -1 ? PINE.hudPosS : PINE.hudGray],
+      [`CRS (${S.crs.params.crsLen})`, cr == null ? 'N/A' : fmtNum(cr, 2), cr == null ? PINE.hudGray : cr > 0 ? PINE.hudUp : PINE.hudDn],
+      [`CRS EMA(${S.crs.params.crsAvgLen})`, crEma[i] == null ? 'N/A' : fmtNum(crEma[i], 2), PINE.hudSub],
+      ['거시 레짐', cr == null ? '워밍업 중' : cr >= 50 ? '강한 상승장 (+50↑)' : cr > 0 ? '완만 상승 (0~+50)' : cr <= -50 ? '강한 하락장 (-50↓)' : '하락/횡보 (-50~0)',
+        cr == null ? PINE.hudGray : cr > 0 ? PINE.hudUp : PINE.hudDn],
+      [`MA${S.crs.params.maLen} 기울기`, slopeUp[i] ? '우상향 ▲' : slopeDn[i] ? '우하향 ▼' : '보합 ─', slopeUp[i] ? PINE.hudUp : slopeDn[i] ? PINE.hudDn : PINE.hudGray],
+    ];
+    box.replaceChildren(...rows.map(([k, v, col]) => {
+      const d = document.createElement('div');
+      const s = document.createElement('span'); s.textContent = k;
+      const b = document.createElement('b'); b.textContent = v; b.style.color = col;
+      d.append(s, b);
+      return d;
+    }));
+  }
+
+  function renderCompare() {
+    const cap = S.crs.capital;
+    const unit = exOf().money;
+    const money = (ret) => fmtNum(Math.round(cap * (1 + ret / 100)), 0) + unit;
+    const rows = CRS_PRESETS.map((p) => {
+      const r = V.results[p.id], closed = r.trades.filter((t) => !t.open), wins = closed.filter((t) => t.pnl > 0).length;
+      return { id: p.id, name: p.label, final: r.final, money: money(r.final), mdd: r.mdd, trades: r.trades.length + '회',
+        win: closed.length ? `${Math.round((wins / closed.length) * 100)}% (${wins}/${closed.length})` : '—', inRatio: fmtNum(r.inRatio, 1) + '%' };
+    });
+    const frag = document.createDocumentFragment();
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      if (r.id === S.crs.preset) tr.className = 'sel';
+      const cells = [r.name, fmtPct(r.final), `${fmtNum(cap, 0)}${unit} → ${r.money}`, fmtPct(r.mdd), r.trades, r.win, r.inRatio];
+      cells.forEach((text, ci) => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (ci === 0) {
+          const key = document.createElement('i'); key.className = 'pkey';
+          key.style.background = S.crs.sel.includes(r.id) ? `var(--p-${r.id})` : 'transparent';
+          td.prepend(key);
+        }
+        if (ci === 1) td.className = signClass(r.final);
+        tr.append(td);
+      });
+      tr.addEventListener('click', () => selectPreset(r.id));
+      frag.append(tr);
+    }
+    $('cmpBody').replaceChildren(frag);
+    renderPeriodRet();
+  }
+
+  // 프리셋별 기간 수익률: 전체 ~ 최근 5년, 각 기간 시작 봉에 원금을 새로 넣어 마지막 마감 봉까지 (위 표·차트와 같은 계산)
+  let perCache = { key: '', rows: null };
+  function calcPeriodRet() {
+    const key = `${crsKey()}|${S.view}|${S.crs.dir}|${S.fee}|${JSON.stringify(S.crs.params)}|${crsAll().length}|${crsCur().fundN}`;
+    if (perCache.key === key) return perCache.rows;
+    const cur = crsCur(), all = cur.candles, cAll = cur.close, last = all.length - 1;
+    const indAll = crsIndicators(cAll, S.crs.params), fee = feeRate(), longOnly = crsDir() === 'long';
+    const cols = PERIODS.filter((p) => p.id === 'all' || p.back).map((p) => {
+      const s = p.back ? Math.min(last, lowerBound(all, dayMs(periodStart(p)))) : 0;
+      return { p, s, short: p.back && s === 0 };   // 데이터가 그 기간보다 짧으면 전체와 같다
+    });
+    const rows = CRS_PRESETS.map((pr) => {
+      const pos = crsPositions(indAll, pr.id, longOnly);
+      return { pr, cells: cols.map((col) => {
+        const r = simulatePos(cAll.slice(col.s), pos.slice(col.s), fee, futArgs(col.s, last));
+        return { col, final: r.final, mdd: r.mdd, trades: r.trades.length };
+      }) };
+    });
+    perCache = { key, rows: { cols, rows } };
+    return perCache.rows;
+  }
+  function renderPeriodRet() {
+    if (!crsCur()) return;
+    const { cols, rows } = calcPeriodRet(), all = crsAll();
+    const head = document.createDocumentFragment(), th0 = document.createElement('th');
+    th0.textContent = '전략'; head.append(th0);
+    for (const col of cols) {
+      const th = document.createElement('th');
+      th.textContent = col.p.label.replace('최근 ', '');
+      th.className = 'pcol' + (col.p.id === S.crs.quick ? ' cur' : '');
+      th.title = `${col.p.label}: ${dayStr(all[col.s].ms)} 부터` + (col.short ? ' (데이터가 이 기간보다 짧아 전체와 같음)' : '') + ' · 누르면 이 기간으로 보기';
+      th.addEventListener('click', () => {
+        const r = document.querySelector(`input[name="period"][value="${col.p.id}"]`); if (r) r.checked = true;
+        if (col.p.back) setPeriod(periodStart(col.p), null, col.p.id); else setPeriod(null, null, 'all');
+      });
+      head.append(th);
+    }
+    $('perHead').replaceChildren(head);
+    // 기간마다 가장 높은 1개 + 그것과 비슷한 것(차이가 최고값의 10% 이내, 최소 0.5%p) 최대 3개까지 강조. 모두 같으면 강조 안 함.
+    const best = cols.map((_, ci) => {
+      const v = rows.map((r, ri) => ({ ri, f: r.cells[ci].final })).sort((a, b) => b.f - a.f);
+      if (v[0].f === v[v.length - 1].f) return new Map();
+      const tol = Math.max(Math.abs(v[0].f) * 0.1, 0.5);
+      return new Map(v.filter((x, k) => k === 0 || v[0].f - x.f <= tol).slice(0, 3).map((x, k) => [x.ri, k === 0]));
+    });
+    const frag = document.createDocumentFragment();
+    rows.forEach(({ pr, cells }, ri) => {
+      const tr = document.createElement('tr');
+      if (pr.id === S.crs.preset) tr.className = 'sel';
+      const td0 = document.createElement('td');
+      const key = document.createElement('i'); key.className = 'pkey';
+      key.style.background = S.crs.sel.includes(pr.id) ? `var(--p-${pr.id})` : 'transparent';
+      td0.append(key, document.createTextNode(pr.label)); tr.append(td0);
+      cells.forEach((c, ci) => {
+        const td = document.createElement('td'), b = best[ci].get(ri);
+        td.textContent = fmtPct(c.final) + (c.col.short ? '*' : '');
+        td.className = signClass(c.final) + (c.col.p.id === S.crs.quick ? ' cur' : '') + (b === undefined ? '' : b ? ' best lead' : ' best');
+        td.title = `${pr.label} · ${c.col.p.label} (${dayStr(all[c.col.s].ms)}~) · 수익률 ${fmtPct(c.final)} · MDD ${fmtPct(c.mdd)} · 매매 ${c.trades}회`
+          + (c.col.short ? ' · 데이터가 이 기간보다 짧아 전체와 같음' : '')
+          + (b === true ? ' · 이 기간 최고' : b === false ? ' · 이 기간 최고와 비슷' : '');
+        tr.append(td);
+      });
+      tr.addEventListener('click', () => selectPreset(pr.id));
+      frag.append(tr);
+    });
+    $('perBody').replaceChildren(frag);
+  }
+
+  function fillReadout(el, items) {
+    const frag = document.createDocumentFragment();
+    for (const it of items) {
+      const span = document.createElement('span');
+      span.className = 'ro' + (it.cls ? ' ' + it.cls : '');
+      if (it.key) { const i = document.createElement('i'); i.style.background = `var(${it.key})`; span.append(i); }
+      if (it.label) span.append(document.createTextNode(it.label));
+      const b = document.createElement('b');
+      b.textContent = it.value; if (it.bcls) b.className = it.bcls;
+      span.append(b);
+      frag.append(span);
+    }
+    el.replaceChildren(frag);
+  }
+  // 기간 시작 봉부터 지난 시간: 하루 미만은 시간, 한 달 미만은 일, 1년 미만은 개월·일, 그 이상은 년·개월
+  function fmtElapsed(fromMs, toMs) {
+    if (toMs <= fromMs) return '기간 시작';
+    const h = Math.round((toMs - fromMs) / 3600000);
+    if (h < 24) return `시작 후 ${h}시간`;
+    const a = new Date(fromMs), b = new Date(toMs);
+    let mon = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth();
+    let anchor = new Date(a.getFullYear(), a.getMonth() + mon, a.getDate(), a.getHours());
+    if (anchor > b) { mon--; anchor = new Date(a.getFullYear(), a.getMonth() + mon, a.getDate(), a.getHours()); }
+    const days = Math.floor((b - anchor) / 86400000);
+    if (mon < 1) return `시작 후 ${fmtNum(Math.floor((toMs - fromMs) / 86400000), 0)}일`;
+    if (mon < 12) return `시작 후 ${mon}개월` + (days ? ` ${days}일` : '');
+    return `시작 후 ${Math.floor(mon / 12)}년` + (mon % 12 ? ` ${mon % 12}개월` : '');
+  }
+  // 매도·인버스 매도 봉: 그 거래의 매수 대비 수익률 (눈에 띄게 노란 칸)
+  const tradeItem = (t, pre) => ({ cls: 'trade', bcls: t.pnl >= 0 ? 'up' : 'dn',
+    label: `${pre}${t.dir === 1 ? '매수' : SHORT().open} 대비 (${fmtNum(t.inPrice, V.coin.prec)} → ${fmtNum(t.outPrice, V.coin.prec)})`,
+    value: fmtPct(t.pnl) + (t.liq ? ' (강제 청산)' : '') });
+  function renderReadout(i) {
+    const k = V.candles[i], p = V.coin.prec, el = fmtElapsed(V.candles[0].ms, k.ms);
+    const price = (x) => (x == null ? '—' : fmtNum(x, p));
+    const P = S.crs.params, d = (x) => (x == null ? 'N/A' : fmtNum(x, 2));
+    fillReadout($('readTop'), [
+      { value: fmtT(k.ms) }, { label: '', value: el },
+      { label: '시가', value: price(k.open) }, { label: '고가', value: price(k.high) },
+      { label: '저가', value: price(k.low) }, { label: '종가', value: price(k.close) },
+      { label: `SMMA(${P.smmaLen})`, value: price(V.ind.smma[i]) }, { label: `MA(${P.maLen})`, value: price(V.ind.ma[i]) },
+      { label: 'CRS', value: d(V.ind.cr[i]) }, { label: 'CRS EMA', value: d(V.ind.crEma[i]) },
+      { label: '상태', value: posText(V.pos[i]) },
+      ...V.sim.trades.filter((x) => !x.open && x.outIdx === i).map((x) => tradeItem(x, '')),
+    ]);
+    const items = [{ value: fmtT(k.ms) }, { label: '', value: el }];
+    if (S.show.strat) {
+      for (const p of CRS_PRESETS) if (S.crs.sel.includes(p.id)) {
+        items.push({ key: '--p-' + p.id, label: S.crs.sel.length > 1 ? p.short.split(' (')[0] : '지표 매매', value: fmtPct(V.results[p.id].ret[i]) });
+        // 이 봉이 매도(현금화)·인버스 매도 봉이면 그 거래의 매수 대비 수익률도 (진입·청산 수수료, 선물이면 펀딩비 포함)
+        const t = V.results[p.id].trades.find((x) => !x.open && x.outIdx === i);
+        if (t) items.push(tradeItem(t, S.crs.sel.length > 1 ? p.id + ' ' : ''));
+      }
+    }
+    fillReadout($('readBot'), items);
+  }
+
+  // 매매 신호 내역: 선택한 기간에 난 매수·현금화·인버스 매수·인버스 매도를 그 봉의 지표 값·맞은 조건과 함께 (최신순)
+  function signalWhy(kind, preset, k) {
+    if (MACD_TF[preset]) {
+      const MI = macdOf(V.indAll, preset), mc = MI.macd[k], sg = MI.sig[k], f = (x) => fmtNum(x, V.coin.prec);
+      const L = kind === 'buy' || kind === 'invSell';
+      return `${MACD_TF[preset].name} 마감 · MACD ${f(mc)} ${L ? '>' : '<'} 시그널 ${f(sg)}`;
+    }
+    const A = V.indAll, r = A.cr[k], e = A.crEma[k], s = A.smma[k], m = A.ma[k], mPrev = k >= 6 ? A.ma[k - 6] : null;
+    const p = V.coin.prec, cr = (x) => fmtNum(x, 1), px = (x) => fmtNum(x, p);
+    const sm = (op) => `SMMA ${px(s)} ${op} MA ${px(m)}`, slope = (up) => `MA 6봉 전 ${px(mPrev)} → ${px(m)} ${up ? '상승' : '하락'}`;
+    const out = [];
+    if (kind === 'buy' || kind === 'invBuy') {
+      const L = kind === 'buy';
+      if (preset !== 'S2') out.push(sm(L ? '>' : '<'));
+      if (preset === 'A') { out.push(slope(L)); out.push(`CRS ${cr(r)} ${L ? '> 0' : '< 0'}`); }
+      else {
+        const lvl = preset === 'C' ? 25 : 50;
+        out.push(`CRS ${cr(r)} ${L ? '≥ ' + lvl : '≤ −' + lvl}`, `CRS ${L ? '>' : '<'} EMA ${cr(e)}`);
+      }
+      return out.join(' · ');
+    }
+    if (kind === 'invSell' && isTP() && A.close && m != null && A.close[k] <= m * (1 - TP_GAP))
+      out.push(`익절: 종가 ${px(A.close[k])} ≤ MA ${px(m)} × 0.75 (MA 대비 ${fmtPct((A.close[k] / m - 1) * 100)})`);
+    const L = kind === 'sell';   // 청산은 '또는' 조건이라 실제로 맞은 것만
+    if (preset === 'C' && (L ? s < m && r < e : s > m && r > e)) out.push(`${sm(L ? '<' : '>')} 그리고 CRS ${cr(r)} ${L ? '<' : '>'} EMA ${cr(e)}`);
+    if ((preset === 'A' || preset === 'B') && (L ? s < m : s > m)) out.push(sm(L ? '<' : '>'));
+    if (L ? r <= 0 : r >= 0) out.push(`CRS ${cr(r)} ${L ? '≤ 0' : '≥ 0'}`);
+    return out.join(' 또는 ');
+  }
+  function renderSignals() {
+    const body = $('sigBody'), sim = V.sim, preset = S.crs.preset, sw = SHORT(), s0 = V.span.s, p = V.coin.prec;
+    const MI = MACD_TF[preset] ? macdOf(V.indAll, preset) : null;
+    const P = S.crs.quick === 'paper' && paperSt && paperSt.preset === preset ? paperSt : null;
+    const KIND = { buy: ['매수', PINE.long], sell: ['현금화', PINE.exit], invBuy: [sw.open, PINE.short], invSell: [sw.close, PINE.shortExit] };
+    const ev = [];
+    for (const t of sim.trades) {
+      ev.push({ i: t.inIdx, kind: t.dir === 1 ? 'buy' : 'invBuy', price: t.inPrice, ord: 1 });
+      if (!t.open) ev.push({ i: t.outIdx, kind: t.dir === 1 ? 'sell' : 'invSell', price: t.outPrice, pnl: t.pnl, ord: 0 });
+    }
+    ev.sort((a, b) => b.i - a.i || b.ord - a.ord);   // 최신순 (같은 봉이면 진입이 청산보다 위 = 청산 → 진입 순서)
+    const frag = document.createDocumentFragment();
+    for (const x of ev) {
+      const k = s0 + x.i, [label, color] = KIND[x.kind], A = V.indAll, ms = V.candles[x.i].ms;
+      let why = signalWhy(x.kind, preset, k), when = fmtT(ms + BAR_MS);
+      const joined = x.i === 0 && x.ord === 1 && P && !P.wait && P.join_price != null;
+      if (x.i === 0 && x.ord === 1) why = joined
+        ? '가상매매 시작 때 전략이 이미 보유 중이라 시작 시각의 현재가로 따라 삼'
+        : '기간 시작 때 전략이 이미 보유 중이라 첫 봉 종가로 진입한 것으로 계산 (실제 진입은 기간 전)';
+      if (joined) when = fmtT(P.started * 1000) + ' (시작)';
+      const cells = [
+        [when],
+        [label, 'l'],
+        [fmtNum(x.price, p)],
+        ...(MI ? [MI.macd[k], MI.sig[k], MI.macd[k] == null || MI.sig[k] == null ? null : MI.macd[k] - MI.sig[k], MI.end[k] ? crsAll()[k].close : null]
+          .map((v) => [v == null ? '—' : fmtNum(v, p)])
+          : [[A.cr[k] == null ? '—' : fmtNum(A.cr[k], 1)],
+            [A.crEma[k] == null ? '—' : fmtNum(A.crEma[k], 1)],
+            [A.smma[k] == null ? '—' : fmtNum(A.smma[k], p)],
+            [A.ma[k] == null ? '—' : fmtNum(A.ma[k], p)]]),
+        [why, 'l why'],
+        [x.pnl == null ? '' : fmtPct(x.pnl), x.pnl == null ? '' : signClass(x.pnl)],
+        [fmtPct(sim.ret[x.i]), signClass(sim.ret[x.i])],
+      ];
+      const tr = document.createElement('tr');
+      cells.forEach(([text, cls], ci) => {
+        const td = document.createElement('td');
+        if (cls) td.className = cls;
+        if (ci === 1) { const d = document.createElement('i'); d.className = 'dot'; d.style.background = color; td.append(d); }
+        td.append(text);
+        tr.append(td);
+      });
+      tr.title = `4시간봉 ${fmtT(ms).slice(-5)}~${fmtT(ms + BAR_MS).slice(-5)} · 누르면 위 차트를 이 봉으로 이동`;
+      tr.addEventListener('click', () => {
+        const half = 45;
+        top.timeScale().setVisibleLogicalRange({ from: x.i - half, to: x.i + half });
+        $('chartTop').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      frag.append(tr);
+    }
+    body.replaceChildren(frag);
+    const tn = MACD_TF[preset] && MACD_TF[preset].name, heads = tn ? [`${tn} MACD`, '시그널', 'MACD − 시그널', `${tn} 종가`] : ['CRS', 'CRS EMA', 'SMMA(7)', 'MA(50)'];
+    body.closest('table').querySelectorAll('th.ic').forEach((th, j) => { th.textContent = heads[j]; });
+    $('sigEmpty').hidden = ev.length > 0;
+    const pr = presetOf(preset);
+    $('sigLabel').textContent = `매매 신호 내역 (${ev.length}건 · ${pr.short || pr.id} · 최신순 · 시각은 4시간봉이 마감되어 체결된 시각, 지표 값은 그 봉 마감 기준 · 행을 누르면 차트가 그 봉으로 이동)`;
+  }
+
+  function renderTrades() {
+    const body = $('tradeBody'), empty = $('tradeEmpty');
+    const trades = V.sim.trades;
+    $('tradeSummary').textContent = `거래 내역 (${trades.length}건)`;
+    const p = V.coin.prec;
+    const frag = document.createDocumentFragment();
+    trades.forEach((t, idx) => {
+      const tr = document.createElement('tr');
+      const cells = [
+        String(idx + 1),
+        t.dir === 1 ? '롱' : SHORT().trade,
+        fmtT(V.candles[t.inIdx].ms),
+        fmtNum(t.inPrice, p),
+        t.open ? '보유 중' : fmtT(V.candles[t.outIdx].ms),
+        t.open ? fmtNum(t.outPrice, p) + ' (마지막 종가)' : fmtNum(t.outPrice, p),
+        fmtPct(t.pnl),
+      ];
+      const pnlCol = cells.length - 1;
+      cells.forEach((text, ci) => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        if (ci === pnlCol) td.className = signClass(t.pnl);
+        tr.append(td);
+      });
+      frag.append(tr);
+    });
+    body.replaceChildren(frag);
+    empty.hidden = trades.length > 0;
+    empty.textContent = '이 기간에는 진입 신호가 없어 거래가 없습니다.';
+  }
+
+  /* ───────── 데이터 ───────── */
+  let hostIdx = 0;
+  async function fetchKlines(symbol, interval, limit) {
+    let lastErr;
+    for (let a = 0; a < HOSTS.length; a++) {
+      const idx = (hostIdx + a) % HOSTS.length;
+      try {
+        const res = await fetch(`${HOSTS[idx]}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        if (!Array.isArray(rows) || !rows.length) throw new Error('empty response');
+        hostIdx = idx;
+        return rows.map((r) => ({ ms: r[0], time: r[0] / 1000 + TZ_SHIFT, open: +r[1], high: +r[2], low: +r[3], close: +r[4] }));
+      } catch (e) { lastErr = e; }
+    }
+    throw lastErr;
+  }
+
+  // 업비트 캔들: 한 번에 200개까지라 오래된 쪽으로 넘겨 가며 받는다 (응답은 최신 순)
+  async function fetchUpbit(code, path, limit) {
+    const out = [];
+    let to = '';
+    while (out.length < limit) {
+      const count = Math.min(200, limit - out.length);
+      const url = `https://api.upbit.com/v1/candles/${path}?market=KRW-${code}&count=${count}${to ? '&to=' + encodeURIComponent(to) : ''}`;
+      let rows;
+      for (let a = 0; ; a++) {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) { rows = await res.json(); break; }
+        if (a >= 2) throw new Error('HTTP ' + res.status);
+        await new Promise((r) => setTimeout(r, 400 * (a + 1)));   // 요청 제한(429) 등은 잠깐 쉬고 다시
+      }
+      if (!Array.isArray(rows) || !rows.length) break;
+      out.push(...rows);
+      to = rows[rows.length - 1].candle_date_time_utc + 'Z';
+      if (rows.length < count) break;
+    }
+    if (!out.length) throw new Error('empty response');
+    return out.reverse().map((r) => {
+      const ms = Date.parse(r.candle_date_time_utc + 'Z');
+      return { ms, time: ms / 1000 + TZ_SHIFT, open: r.opening_price, high: r.high_price, low: r.low_price, close: r.trade_price };
+    });
+  }
+
+  const setStatus = (kind, text) => { $('status').dataset.kind = kind; $('statusText').textContent = text; };
+
+  let seq = 0;
+  async function load() {
+    const my = ++seq, code = S.crs.coin, ex = S.ex; // 진행 중인 다른 요청 결과는 버린다
+    if (!crsData[crsKey(ex, code)]) {
+      document.body.classList.add('busy');
+      setStatus('loading', `${exOf(ex).label} ${crsPair(ex, code)} ${tfLabel(ex)} 불러오는 중…`);
+      try { await loadCrsCoin(ex, code); } catch {
+        if (my !== seq) return;
+        document.body.classList.remove('busy');
+        setStatus('error', `${crsFile(ex, code)} 를 찾지 못했습니다 · python ${crsTool(ex)} ${code} 를 실행해 주세요`);
+        return;
+      }
+      if (my !== seq) return;
+    }
+    document.body.classList.remove('busy');
+    syncCrsCoin();
+    render();
+    if (S.needFit && V) { fit(); S.needFit = false; }
+  }
+
+  /* ───────── 조작부 ───────── */
+  function buildSeg(el, name, items, current, onPick) {
+    for (const it of items) {
+      const label = document.createElement('label');
+      label.className = it.hl ? 'seg-item hl' : 'seg-item';
+      const input = document.createElement('input');
+      input.type = 'radio'; input.name = name; input.value = it.id; input.checked = it.id === current;
+      const span = document.createElement('span');
+      span.textContent = it.label;
+      if (it.sub) { const small = document.createElement('small'); small.textContent = it.sub; span.append(small); }
+      label.append(input, span);
+      el.append(label);
+      input.addEventListener('change', () => { current = it.id; onPick(it.id); });
+    }
+  }
+
+
+  $('btnStrat').addEventListener('click', () => { S.show.strat = !S.show.strat; render(); });
+  $('feeChk2').addEventListener('change', (e) => { S.fee = e.target.checked; render(); });
+
+  /* ── 거래소 ── */
+  function syncExchangeLabels() {
+    for (const el of document.querySelectorAll('.feeTxt')) el.textContent = exOf().feeText;
+    $('capUnit').textContent = exOf().money.trim();
+    $('crsCoinLabel').textContent = isStock() ? '종목' : '코인';
+    if (typeof updateCmd === 'function' && $('cmdSum').textContent) updateCmd();
+  }
+  buildSeg($('exSeg'), 'exchange', EXCHANGES, S.ex, (id) => {
+    S.ex = id; store.set('exchange', id);
+    syncExchangeLabels();
+    buildCoinSeg();
+    if (!IN_APP) pollCtl();   // 가상매매 시작 버튼 (주식에서는 끔)
+    S.needFit = true; hoverTime = null;
+    load();
+  });
+  syncExchangeLabels();
+
+  // 롱숏 탭에서는 업비트·국내주식을 쓰지 않는다: 버튼을 끄고, 그 거래소였으면 바이낸스로 바꾼다
+  const LS_BLOCK_EX = ['upbit', 'kr'];
+  function syncExAllowed() {
+    for (const input of document.querySelectorAll('input[name="exchange"]')) {
+      const off = isLS() && LS_BLOCK_EX.includes(input.value);
+      input.disabled = off;
+      input.closest('.seg-item').classList.toggle('off', off);
+      input.closest('.seg-item').title = off ? '롱숏 탭에서는 선택할 수 없습니다' : '';
+    }
+    if (isLS() && LS_BLOCK_EX.includes(S.ex)) {
+      S.ex = 'binance'; store.set('exchange', 'binance');
+      const r = document.querySelector('input[name="exchange"][value="binance"]'); if (r) r.checked = true;
+      syncExchangeLabels();
+      return true;
+    }
+    return false;
+  }
+
+  /* ── CRS 화면 조작부 ── */
+  function setView(id, noLoad) {
+    S.view = id; store.set('view', id);
+    document.body.dataset.view = id;
+    const r = document.querySelector(`input[name="view"][value="${id}"]`); if (r) r.checked = true;
+    S.needFit = true; hoverTime = null; shownKey = '';
+    if (syncExAllowed()) { buildCoinSeg(); if (!IN_APP) pollCtl(); }
+    if (noLoad) return;
+    renderCtl();
+    if (S.crs.quick === 'paper') { applyPaper(); return; }   // 가상매매 기간을 보던 중이면 이 탭 계좌의 것으로
+    refreshPaper();
+    load();
+  }
+  buildSeg($('viewSeg'), 'view', VIEWS, S.view, (id) => setView(id));
+  document.body.dataset.view = S.view;
+  syncExAllowed();   // 롱숏 탭으로 열었으면 처음부터 (코인 버튼은 아래 buildCoinSeg 가 바뀐 거래소로 만든다)
+
+  // 프리셋 카드 표시를 상태에 맞춘다 (체크, 기준 표시)
+  function syncPresetCards() {
+    for (const p of CRS_PRESETS) {
+      const input = document.querySelector(`input[name="preset"][value="${p.id}"]`);
+      input.checked = S.crs.sel.includes(p.id);
+      input.closest('.cond').classList.toggle('focus', S.crs.sel.length > 1 && p.id === S.crs.preset);
+    }
+  }
+  // 비교표 행 클릭: 그 프리셋을 기준으로 (선택 안 돼 있으면 함께 선택)
+  function selectPreset(id) {
+    if (!S.crs.sel.includes(id)) S.crs.sel = CRS_PRESETS.map((p) => p.id).filter((x) => x === id || S.crs.sel.includes(x));
+    S.crs.preset = id;
+    syncPresetCards();
+    render();
+  }
+  // 카드 체크 상자: 켜면 추가하고 기준으로, 끄면 빼되 하나는 남긴다
+  function togglePreset(id, on) {
+    if (on) {
+      S.crs.sel = CRS_PRESETS.map((p) => p.id).filter((x) => x === id || S.crs.sel.includes(x));
+      S.crs.preset = id;
+    } else if (S.crs.sel.length > 1) {
+      S.crs.sel = S.crs.sel.filter((x) => x !== id);
+      if (S.crs.preset === id) S.crs.preset = S.crs.sel[0];
+    }
+    syncPresetCards();
+    render();
+  }
+  for (const p of CRS_PRESETS) {
+    const label = document.createElement('label');
+    label.className = 'cond';
+    label.style.setProperty('--pc', `var(--p-${p.id})`);
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.name = 'preset'; input.value = p.id; input.className = 'pick multi';
+    input.addEventListener('change', () => togglePreset(p.id, input.checked));
+    const body = document.createElement('span'); body.className = 'cond-body';
+    const name = document.createElement('span'); name.className = 'cond-name';
+    const key = document.createElement('i'); key.className = 'pkey'; key.style.background = `var(--p-${p.id})`;
+    const tag = document.createElement('span'); tag.className = 'focus-tag'; tag.textContent = '위 그래프 기준';
+    name.append(key, document.createTextNode(p.label), tag);
+    const rule = document.createElement('span'); rule.className = 'cond-rule'; rule.textContent = p.rule;
+    body.append(name, rule);
+    const res = document.createElement('span'); res.className = 'cond-solo';
+    const resLabel = document.createElement('span'); resLabel.className = 'cond-solo-label'; resLabel.textContent = '최종 수익률';
+    const resVal = document.createElement('span'); resVal.className = 'cond-solo-val'; resVal.id = 'pr-' + p.id; resVal.textContent = '—';
+    res.append(resLabel, resVal);
+    label.append(input, body, res);
+    $('presetList').append(label);
+  }
+  syncPresetCards();
+  buildSeg($('dirSeg'), 'dir', CRS_DIRS, S.crs.dir, (id) => { S.crs.dir = id; render(); });
+
+  const paramInputs = {};
+  for (const p of CRS_PARAMS) {
+    const label = document.createElement('label');
+    label.textContent = p.label;
+    const input = document.createElement('input');
+    input.type = 'number'; input.className = 'num'; input.min = p.min; if (p.max) input.max = p.max; input.step = 1; input.value = p.def;
+    input.addEventListener('change', () => {
+      let v = Math.round(Number(input.value));
+      if (!Number.isFinite(v)) v = p.def;
+      v = Math.max(p.min, p.max ? Math.min(p.max, v) : v);
+      input.value = v;
+      S.crs.params[p.key] = v;
+      render();
+    });
+    paramInputs[p.key] = input;
+    label.append(input);
+    $('paramGrid').append(label);
+  }
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button'; resetBtn.className = 'link-btn'; resetBtn.textContent = '파라미터 기본값으로';
+  resetBtn.addEventListener('click', () => {
+    for (const p of CRS_PARAMS) { S.crs.params[p.key] = p.def; paramInputs[p.key].value = p.def; }
+    render();
+  });
+  $('paramGrid').append(resetBtn);
+  for (const o of CRS_VIS) {
+    const label = document.createElement('label'); label.className = 'check';
+    const input = document.createElement('input'); input.type = 'checkbox'; input.checked = S.crs.vis[o.key];
+    input.addEventListener('change', () => { S.crs.vis[o.key] = input.checked; render(); });
+    label.append(input, document.createTextNode(o.label));
+    $('visOpts').append(label);
+  }
+  /* 백테스트 기간 */
+  const PERIODS = [
+    { id: 'all', label: '전체' },
+    { id: '1w', label: '최근 1주일', back: [0, 0, 7] }, { id: '1m', label: '최근 1개월', back: [0, 1, 0] },
+    { id: '3m', label: '최근 3개월', back: [0, 3, 0] }, { id: '6m', label: '최근 6개월', back: [0, 6, 0] },
+    { id: '1y', label: '최근 1년', back: [1, 0, 0] }, { id: '3y', label: '최근 3년', back: [3, 0, 0] }, { id: '5y', label: '최근 5년', back: [5, 0, 0] },
+    { id: 'paper', label: '가상매매', hl: true },
+  ];
+  // '최근 N…' 시작일: 데이터 마지막 날을 포함해 거꾸로 센다 (1주일 = 마지막 날 포함 7일, N개월·N년 = 같은 날짜 다음 날부터)
+  function periodStart(p) {
+    const all = crsAll(), last = new Date(all[all.length - 1].ms), [y, m, d] = p.back;
+    return dayStr(new Date(last.getFullYear() - y, last.getMonth() - m, last.getDate() - (d ? d - 1 : -1)).getTime());
+  }
+  function setPeriod(from, to, quick, opt) {
+    S.crs.quick = quick;
+    if (!crsCur()) { S.crs.from = from; S.crs.to = to; return; }
+    const all = crsAll(), first = dayStr(all[0].ms), last = dayStr(all[all.length - 1].ms);
+    from = from && from > first ? from : null;
+    to = to && to < last ? to : null;
+    // 방금 바꾼 쪽이 반대쪽을 넘어가면 반대쪽을 데이터 끝(또는 처음)으로 연다
+    if (from && to && from > to) { if (opt === 'to') from = null; else to = null; }
+    S.crs.from = from; S.crs.to = to;
+    $('fromDate').value = from || first;
+    $('toDate').value = to || last;
+    for (const r of document.querySelectorAll('input[name="period"]')) r.checked = r.value === quick;
+    $('yearSel').value = quick && quick.startsWith('y') ? quick.slice(1) : '';
+    const { s, e } = crsSpan();
+    $('periodHint').textContent = e - s >= 1 ? `${fmtNum(e - s + 1, 0)}개 캔들 · ${fmtNum(Math.round((dayMs(dayStr(all[e].ms)) - dayMs(dayStr(all[s].ms))) / 86400000) + 1, 0)}일` : '캔들 없음';
+    S.needFit = true; hoverTime = null;
+    if (opt !== true) load();
+  }
+  buildSeg($('periodSeg'), 'period', PERIODS, 'all', (id) => {
+    const p = PERIODS.find((x) => x.id === id);
+    if (id === 'paper') return applyPaper();
+    if (!p.back || !crsCur()) return setPeriod(null, null, 'all');
+    setPeriod(periodStart(p), null, id);
+  });
+  // 가상매매가 이미 선택된 채로 코인·거래소·프리셋을 바꾼 뒤 다시 누르면(라디오라 change가 안 생김) 가상매매 설정으로 다시 맞춘다
+  document.querySelector('input[name="period"][value="paper"]').addEventListener('click', () => {
+    if (S.crs.quick === 'paper') applyPaper();
+  });
+  $('yearSel').addEventListener('change', (e) => {
+    const y = e.target.value;
+    if (y) setPeriod(`${y}-01-01`, `${y}-12-31`, 'y' + y); else setPeriod(null, null, 'all');
+  });
+  const onDate = (which) => () => setPeriod($('fromDate').value || null, $('toDate').value || null, null, which);
+  $('fromDate').addEventListener('change', onDate('from'));
+  $('toDate').addEventListener('change', onDate('to'));
+
+  /* 가상매매 기간: tools/paper_trader.py 가 쓰는 paper/state.js 를 읽어, 그 설정과 시작 시각으로 맞춘다 */
+  const paperBtn = () => document.querySelector('input[name="period"][value="paper"]').closest('label');
+  paperBtn().hidden = true;
+  function loadPaper(acct = acctOf()) {
+    const A = ACCT[acct];
+    window[A.v] = undefined;
+    return new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = A.file + '?t=' + Date.now();
+      s.onload = () => { s.remove(); resolve(window[A.v] || null); };
+      s.onerror = () => { s.remove(); resolve(null); };
+      document.head.append(s);
+    });
+  }
+  // 지금 탭 계좌의 가상 투자를 다시 읽어 버튼에 반영 (읽는 사이 탭이 바뀌었으면 버린다)
+  async function refreshPaper() {
+    const acct = acctOf(), raw = await loadPaper(acct);
+    if (acct !== acctOf()) return null;
+    // 롱숏 탭에서는 업비트·국내주식 가상 투자도 보여 주지 않는다 (예외 없이 막음)
+    const P = raw && isLS() && LS_BLOCK_EX.includes(raw.ex) || isTP() ? null : raw;   // 익절 탭은 확인용이라 가상매매 없음
+    paperSt = P; showPaperBtn(P);
+    return P;
+  }
+  refreshPaper();
+  function showPaperBtn(P) {
+    const label = paperBtn();
+    label.hidden = !P;
+    if (!P) return;
+    label.querySelector('span').textContent = P.ended ? '가상매매 (종료)' : '가상매매';
+    label.title = `텔레그램 가상 투자 [${ACCT[acctOf()].label} 계좌]: ${presetOf(P.preset).short} · ${COINS.find((c) => c.code === P.coin).name} · ${exOf(P.ex).label} · ${fmtTime(P.started * 1000)} 시작`
+      + (P.ended ? ` · ${fmtTime(P.ended * 1000)} 종료 (다음 가상 투자를 시작할 때까지 보여 줍니다)` : ' · 진행 중');
+  }
+  async function applyPaper() {
+    const P = await refreshPaper();   // 누를 때마다 지금 탭 계좌의 최신 상태로 다시 읽는다
+    if (!P) return setPeriod(null, null, 'all');
+    // 거래소·코인·방향·프리셋·원금을 가상 투자 설정으로 맞춘다
+    S.crs.coin = P.coin;
+    if (S.ex !== P.ex) { S.ex = P.ex; store.set('exchange', P.ex); syncExchangeLabels(); buildCoinSeg(); }
+    if (!isLS()) S.crs.dir = P.dir;   // 롱숏 탭은 방향이 고정이라 기존 탭의 방향 선택을 건드리지 않는다
+    for (const [name, v] of [['exchange', P.ex], ['crsCoin', P.coin], ['dir', S.crs.dir]]) {
+      const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true;
+    }
+    S.crs.sel = [P.preset];   // 가상매매 프리셋 하나만 선택
+    S.crs.preset = P.preset; syncPresetCards();
+    S.crs.capital = P.capital; $('capital').value = fmtNum(P.capital, 0);
+    S.crs.quick = 'paper'; S.crs.from = dayStr(P.started * 1000); S.crs.to = P.ended ? dayStr(P.ended * 1000) : null;
+    S.needFit = true; hoverTime = null;
+    document.body.classList.add('busy');
+    try { await loadCrsCoin(S.ex, S.crs.coin); } catch { /* load()가 오류를 표시 */ }
+    syncedCoin = '';   // 기간 입력 범위·힌트를 다시 맞추게
+    load();
+  }
+
+  // 코인 데이터가 준비되면 기간 입력의 범위·연도 목록을 그 코인에 맞춘다. 고른 기간은 유지하되, 그 코인에 캔들이 없으면 전체로 돌린다.
+  let syncedCoin = '';
+  function syncCrsCoin() {
+    if (syncedCoin === crsKey() || !crsCur()) return;
+    syncedCoin = crsKey();
+    const all = crsAll(), first = dayStr(all[0].ms), last = dayStr(all[all.length - 1].ms);
+    for (const id of ['fromDate', 'toDate']) { $(id).min = first; $(id).max = last; }
+    const sel = $('yearSel'), keep = sel.firstElementChild;
+    sel.replaceChildren(keep);
+    for (let y = new Date(all[all.length - 1].ms).getFullYear(); y >= new Date(all[0].ms).getFullYear(); y--) {
+      const o = document.createElement('option'); o.value = String(y); o.textContent = y + '년'; sel.append(o);
+    }
+    const cur = crsCur(), fileDay = dayStr(cur.fileEnd);
+    $('crsCoinHint').textContent = `${exOf().label} ${crsPair(S.ex, S.crs.coin)} · ${first} ~ ${last} · ` + (isStock()
+      ? `Yahoo Finance 일봉 저장 파일(${fileDay}까지, 액면분할 반영) · 최신으로 보려면 python ${crsTool(S.ex)} 실행 · 지표 기간은 봉 수라 일봉에서는 365봉 ≈ 1.5년`
+      : cur.liveErr
+      ? `거래소 최신 봉을 받지 못해 저장 파일(${fileDay})까지만 보여 줍니다 · 새로고침하면 다시 시도합니다`
+      : `${fileDay}까지는 저장 파일, 이후 ${fmtNum(cur.added, 0)}개 봉은 거래소에서 방금 받음 (마감된 봉만)`);
+    // '최근 N…'은 그 코인의 마지막 날짜 기준으로 다시 잡는다
+    const q = PERIODS.find((x) => x.id === S.crs.quick && x.back);
+    if (q) setPeriod(periodStart(q), null, q.id, true);
+    else setPeriod(S.crs.from, S.crs.to, S.crs.quick, true);
+    const { s, e } = crsSpan();
+    if (e - s < 1) setPeriod(null, null, 'all', true);
+  }
+  // 종목 선택: 거래소를 바꿀 때마다 그 거래소 종목으로 다시 만든다 (고른 종목이 없으면 첫 종목으로)
+  function buildCoinSeg() {
+    const list = coinsOf(S.ex);
+    if (!list.some((c) => c.code === S.crs.coin)) S.crs.coin = list[0].code;
+    $('crsCoinSeg').replaceChildren();
+    buildSeg($('crsCoinSeg'), 'crsCoin', list.map((c) => ({ id: c.code, label: c.name, sub: c.code, hl: HL_COINS.has(c.code) })), S.crs.coin, (id) => {
+      S.crs.coin = id; S.needFit = true; hoverTime = null; load();
+    });
+  }
+  buildCoinSeg();
+
+  $('capital').addEventListener('change', (e) => {
+    const v = Number(String(e.target.value).replace(/[^\d]/g, ''));
+    S.crs.capital = v > 0 ? v : 10000000;
+    e.target.value = fmtNum(S.crs.capital, 0);
+    renderCompare();
+    updateCmd();
+  });
+
+  /* ── 텔레그램 가상 투자 명령어 (tools/paper_trader.py) ── */
+  function updateCmd() {
+    const p = CRS_PRESETS.find((x) => x.id === S.crs.preset), coin = COINS.find((c) => c.code === S.crs.coin), ex = exOf();
+    const days = Math.max(0.5, Number($('cmdDays').value) || 3);
+    const base = 'python tools/paper_trader.py';
+    const args = [`--preset ${p.id}`, `--capital ${Math.round(S.crs.capital)}`, `--coin ${coin.code}`, `--ex ${S.ex}`, ...(isLS() ? [] : [`--dir ${S.crs.dir}`]), `--report-days ${days}`];
+    const acctArg = isLS() ? ' --acct ls' : '';
+    if (isLS()) args.unshift('--acct ls');
+    if ($('cmdWait').checked) args.push('--wait');
+    if ($('cmdForce').checked) args.push('--force');
+    $('cmdStart').textContent = `${base} start ${args.join(' ')}`;
+    $('cmdRun').textContent = `${base} run`;
+    $('cmdStatus').textContent = `${base} status${acctArg}`;
+    $('cmdStop').textContent = `${base} stop${acctArg}`;
+    $('cmdTitle').textContent = `텔레그램 가상매매 · ${ACCT[acctOf()].label} 계좌`;
+    $('cmdSum').textContent = `${p.short} · ${coin.name} (${ex.label} ${crsPair(S.ex, coin.code)}) · ${SHORT().side || (S.crs.dir === 'long' ? '롱 전용' : '양방향')} · 원금 ${fmtNum(S.crs.capital, 0)}${ex.money} · 수수료 ${ex.feeText}`;
+    const warn = [];
+    if (S.crs.sel.length > 1) warn.push(`프리셋을 ${S.crs.sel.length}개 골랐지만 가상 투자는 하나만 됩니다. 지금 "위 그래프 기준"인 ${p.short}로 만들었습니다 (다른 프리셋 카드를 누르면 바뀝니다).`);
+    if (CRS_PARAMS.some((x) => S.crs.params[x.key] !== x.def)) warn.push('지표 파라미터를 바꾸셨지만 가상 투자는 기본값(365·90·7·50·6)으로 계산합니다.');
+    if (!S.fee) warn.push(`수수료 체크를 껐지만 가상 투자에는 ${ex.label} 수수료 ${ex.feeText}가 항상 반영됩니다.`);
+    if (isStock()) warn.splice(0, warn.length, `${exOf().label}은 백테스트만 됩니다. 텔레그램 가상매매는 업비트·바이낸스 코인에서만 할 수 있습니다.`);
+    $('cmdWarn').textContent = warn.join(' ');
+    $('cmdWarn').hidden = !warn.length;
+  }
+  for (const id of ['cmdDays', 'cmdWait', 'cmdForce']) $(id).addEventListener('change', updateCmd);
+  for (const btn of document.querySelectorAll('[data-copy]')) {
+    btn.addEventListener('click', async () => {
+      const text = $(btn.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); }
+      catch { const r = document.createRange(); r.selectNodeContents($(btn.dataset.copy)); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); document.execCommand('copy'); }
+      btn.textContent = '복사됨'; btn.classList.add('done');
+      setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('done'); }, 1500);
+    });
+  }
+  updateCmd();
+
+  /* ── 가상매매 제어판: tools/paper_server.py (공정의뢰서1.bat) 와 통신 ── */
+  // 가상매매 서버가 직접 내준 페이지(http://127.0.0.1:포트/)면 같은 곳, 아니면(더블클릭·다른 서버) 기본 포트 8770
+  const CTL_API = location.hostname === '127.0.0.1' ? '' : 'http://127.0.0.1:8770';
+  let ctlStatus = null, ctlBusy = false;
+  async function ctlCall(path, body) {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), body ? 60000 : 4000);
+    try {
+      const res = await fetch(CTL_API + path, body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal }
+        : { cache: 'no-store', signal: ctrl.signal });
+      return await res.json();
+    } finally { clearTimeout(t); }
+  }
+  function ctlSay(text, err) {
+    const m = $('ctlMsg');
+    m.hidden = !text; m.textContent = text || ''; m.classList.toggle('err', !!err);
+  }
+  function ctlCell(k, v, wide) {
+    const d = document.createElement('div'); if (wide) d.className = 'wide';
+    const a = document.createElement('span'); a.className = 'k'; a.textContent = k;
+    const b = document.createElement('span'); b.className = 'v'; b.textContent = v;
+    d.append(a, b); return d;
+  }
+  function renderCtl() {
+    const st = ctlStatus, box = $('ctl');
+    box.dataset.state = st ? 'on' : 'off';
+    $('ctlOff').hidden = !!st; $('ctlOn').hidden = !st;
+    if (!st) { $('ctlServer').textContent = '가상매매 서버가 꺼져 있습니다'; return; }
+    const papers = st.papers || (st.paper ? { crs: st.paper } : {}), P = papers[acctOf()], other = papers[isLS() ? 'crs' : 'ls'];
+    $('ctlServer').textContent = '가상매매 서버 연결됨' + (st.other_runner ? ` · 다른 창(PID ${st.other_runner})이 확인 중` : '') + (st.checking ? ' · 시세 확인 중…' : '');
+    $('ctlTg').hidden = st.telegram;
+    $('ctlAuto').checked = st.autostart;
+    const paper = $('ctlPaper'); paper.replaceChildren();
+    if (P) {
+      const ex = exOf(P.ex), money = (v) => P.ex === 'upbit' ? fmtNum(Math.round(v), 0) + '원' : fmtNum(v, 2) + ' USDT';
+      const state = P.pos === 1 ? `보유 중 (진입가 ${fmtNum(P.entry.price, P.ex === 'upbit' ? krwPrec(P.entry.price) : COINS.find((c) => c.code === P.coin).prec)})` : P.pos === -1 ? (P.inverse ? '인버스 보유 중' : '숏 보유 중') : (P.wait_from != null ? '다음 신호 기다리는 중 (--wait)' : '현금 대기 (매수 신호 기다리는 중)');
+      paper.append(
+        ctlCell(`진행 중인 가상매매 (${ACCT[acctOf()].label} 계좌)`, `${presetOf(P.preset).short} · ${COINS.find((c) => c.code === P.coin).name} (${ex.label} ${crsPair(P.ex, P.coin)}) · ${P.dir === 'long' ? '롱 전용' : P.inverse ? '롱 + 인버스' : '양방향'}`, true),
+        ctlCell('시작', fmtTime(P.started * 1000)),
+        ctlCell('원금 → 평가금', `${money(P.capital)} → ${money(P.equity)}`),
+        ctlCell('누적 수익률', (P.cum >= 0 ? '+' : '') + fmtNum(P.cum, 2) + '%'),
+        ctlCell('상태', state),
+        ctlCell('거래', `${P.trades}회` + (P.trades ? ` · 승률 ${Math.round(P.wins / P.trades * 100)}%` : '')),
+        ctlCell('다음 확인', st.next ? fmtTime(st.next * 1000) : '—'),
+      );
+    } else {
+      paper.append(ctlCell(`${ACCT[acctOf()].label} 계좌`, '진행 중인 가상매매 없음 · 아래 버튼으로 시작하면 이 탭 계좌로 따로 진행됩니다', true));
+    }
+    if (other) {
+      const oa = isLS() ? 'crs' : 'ls';
+      paper.append(ctlCell(`다른 탭(${ACCT[oa].label} 계좌)도 진행 중`, `${presetOf(other.preset).short} · ${COINS.find((c) => c.code === other.coin).name} · 누적 ${(other.cum >= 0 ? '+' : '') + fmtNum(other.cum, 2)}% · 이 탭에서 시작·종료해도 영향 없음`, true));
+    }
+    const err = st.error;
+    if (err && !ctlBusy && $('ctlMsg').hidden) ctlSay(err, true);
+    $('ctlStart').textContent = P ? '▶ 지우고 이 설정으로 새로 시작' : '▶ 이 설정으로 가상매매 시작';
+    $('ctlStart').classList.toggle('primary', !P);
+    $('ctlReport').hidden = !P; $('ctlStop').hidden = !P;
+    for (const id of ['ctlStart', 'ctlReport', 'ctlStop', 'ctlTgBtn']) $(id).disabled = ctlBusy || (id !== 'ctlTgBtn' && !st.telegram);
+    if (isStock()) $('ctlStart').disabled = true;   // 주식은 가상매매 미지원 (paper_trader.py 는 코인만)
+    // 계좌 두 개를 모르는 예전 서버: 롱숏 계좌를 다룰 수 없으니 다시 켜 달라고 안내
+    if (!st.papers) {
+      $('ctlServer').textContent = '가상매매 서버가 예전 버전으로 켜져 있습니다 · 다시 켜 주세요';
+      if (isLS()) {
+        for (const id of ['ctlStart', 'ctlReport', 'ctlStop']) $(id).disabled = true;
+        if (!ctlBusy) ctlSay('지금 켜진 가상매매 서버는 업데이트 전에 켜진 것이라 롱숏 계좌를 모릅니다. 작업 표시줄의 "가상매매 서버" 창을 닫고 공정의뢰서1.bat을 다시 더블클릭해 주세요. (진행 중인 CRS 계좌는 그대로 이어집니다)', true);
+      }
+    }
+  }
+  async function pollCtl() {
+    try { ctlStatus = await ctlCall('/api/status'); } catch { ctlStatus = null; }
+    renderCtl();
+  }
+  async function ctlDo(path, body, okText) {
+    ctlBusy = true; renderCtl(); ctlSay('처리 중… (시세를 받느라 몇 초 걸립니다)');
+    try {
+      const r = await ctlCall(path, body);
+      ctlSay(r.ok ? okText : (r.error || '실패했습니다'), !r.ok);
+      if (r.ok && (path === '/api/start' || path === '/api/stop')) refreshPaper();
+    } catch { ctlSay('가상매매 서버에 연결하지 못했습니다. 공정의뢰서1.bat으로 서버를 켜 주세요.', true); }
+    ctlBusy = false; await pollCtl();
+  }
+  $('ctlStart').addEventListener('click', () => {
+    const p = presetOf(S.crs.preset), coin = COINS.find((c) => c.code === S.crs.coin), ex = exOf();
+    const acct = acctOf(), P = ctlStatus && ctlStatus.papers && ctlStatus.papers[acct];
+    const what = `${p.short} · ${coin.name} (${ex.label}) · ${SHORT().side || (S.crs.dir === 'long' ? '롱 전용' : '양방향')} · 원금 ${fmtNum(S.crs.capital, 0)}${ex.money}`;
+    if (P && !confirm(`${ACCT[acct].label} 계좌에서 진행 중인 가상매매(${presetOf(P.preset).short} · ${COINS.find((c) => c.code === P.coin).name})를 지우고 새로 시작할까요?\n새 설정: ${what}`)) return;
+    ctlDo('/api/start', { acct, preset: S.crs.preset, capital: S.crs.capital, coin: S.crs.coin, ex: S.ex, dir: crsDir(),
+      report_days: Math.max(0.5, Number($('cmdDays').value) || 3), wait: $('cmdWait').checked, force: !!P },
+      `${ACCT[acct].label} 계좌 가상매매를 시작했습니다: ${what}\n텔레그램으로 시작 알림을 보냈습니다.`);
+  });
+  $('ctlReport').addEventListener('click', () => ctlDo('/api/report', { acct: acctOf() }, `${ACCT[acctOf()].label} 계좌의 지금 상황을 텔레그램으로 보냈습니다.`));
+  $('ctlStop').addEventListener('click', () => {
+    const acct = acctOf();
+    if (!confirm(`${ACCT[acct].label} 계좌 가상매매를 종료할까요? (다른 탭 계좌는 계속 진행됩니다) 최종 결과를 텔레그램으로 보내고, 결과는 다음 가상매매를 시작할 때까지 "가상매매 (종료)" 기간에서 볼 수 있습니다.`)) return;
+    ctlDo('/api/stop', { acct }, `${ACCT[acct].label} 계좌 가상매매를 종료했습니다. 최종 결과를 텔레그램으로 보냈습니다.`);
+  });
+  $('ctlTgBtn').addEventListener('click', () => {
+    const token = $('ctlToken').value.trim();
+    if (!token) { ctlSay('봇 토큰을 넣어 주세요.', true); return; }
+    ctlDo('/api/telegram', { token }, '텔레그램이 연결되었습니다. 테스트 메시지를 확인하세요.').then(() => { $('ctlToken').value = ''; });
+  });
+  $('ctlAuto').addEventListener('change', (e) => ctlDo('/api/autostart', { on: e.target.checked },
+    e.target.checked ? 'PC를 켜고 로그인하면 가상매매 서버가 자동으로 켜집니다 (시작프로그램에 등록).' : '자동 실행을 껐습니다.'));
+  if (!IN_APP) {   // 앱에서는 제어판을 감추므로 PC 서버를 찾지 않는다
+    pollCtl();
+    setInterval(() => { if (!document.hidden && !ctlBusy) pollCtl(); }, 10000);
+  } else {
+    const openedAt = Date.now();
+    $('appReload').addEventListener('click', () => location.reload());
+    // 마감된 봉은 페이지를 열 때만 받는다 → 앱으로 돌아왔을 때 그 사이 4시간봉이 새로 마감됐으면 다시 읽는다
+    const onResume = () => { if (!document.hidden && Math.floor(Date.now() / BAR_MS) !== Math.floor(openedAt / BAR_MS)) location.reload(); };
+    document.addEventListener('visibilitychange', onResume);
+    window.appResume = onResume;   // android/src/…/MainActivity.java 의 onResume 이 부른다
+  }
+
+  /* ───────── 시작 ───────── */
+  load();
+})();
+</script>
+</body>
+</html>

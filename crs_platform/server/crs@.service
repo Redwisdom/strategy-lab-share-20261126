@@ -1,0 +1,20 @@
+[Unit]
+Description=CRS 바이낸스 자동매매 (%i 폴더)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP__
+Environment=LIVE_HOME=__APP__/%i
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Seoul
+# 서버가 비정상 종료된 뒤 남은 PID 파일 때문에 다시 못 켜지는 일을 막음 (서비스는 systemd 가 하나만 돌림)
+ExecStartPre=/bin/rm -f __APP__/%i/runner.pid
+ExecStart=/usr/bin/python3 tools/live_trader.py run
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

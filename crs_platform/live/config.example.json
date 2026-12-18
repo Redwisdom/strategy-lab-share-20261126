@@ -1,0 +1,52 @@
+{
+  "_설명": [
+    "env: main(실제) 또는 testnet(바이낸스 테스트넷, 현물·선물 키가 따로라 fut_api_key/fut_api_secret 도 채움)",
+    "dry_run: true 면 주문·이체를 보내지 않고 할 일만 알림. 확인이 끝나면 false 로.",
+    "accounts: 서브 계정마다 하나. preset = A·C·B·S2·M·MD 중 하나, coins = 코인별로 굴릴 USDT 금액.",
+    "API 키는 거래(현물·선물)만 켜고 출금은 끄고, IP 제한을 걸어 주세요. 이 파일은 다른 사람에게 보내지 마세요."
+  ],
+  "env": "main",
+  "dry_run": true,
+  "accounts": [
+    {
+      "name": "A",
+      "preset": "A",
+      "api_key": "",
+      "api_secret": "",
+      "coins": {
+        "BTC": 100,
+        "ETH": 100
+      }
+    },
+    {
+      "name": "C",
+      "preset": "C",
+      "api_key": "",
+      "api_secret": "",
+      "coins": {
+        "BTC": 100,
+        "ETH": 100
+      }
+    },
+    {
+      "name": "B",
+      "preset": "B",
+      "api_key": "",
+      "api_secret": "",
+      "coins": {
+        "BTC": 100,
+        "ETH": 100
+      }
+    },
+    {
+      "name": "S2",
+      "preset": "S2",
+      "api_key": "",
+      "api_secret": "",
+      "coins": {
+        "BTC": 100,
+        "ETH": 100
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+[Unit]
+Description=CRS 앱 서버 API (가입·로그인·사람별 봇)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__APP__
+Environment=PYTHONUNBUFFERED=1
+Environment=TZ=Asia/Seoul
+ExecStart=/usr/bin/python3 tools/crs_api.py serve --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

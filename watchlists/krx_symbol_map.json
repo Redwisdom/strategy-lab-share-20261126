@@ -1,0 +1,466 @@
+{
+  "000270": {
+    "name": "기아",
+    "yahoo_symbol": "000270.KS"
+  },
+  "000660": {
+    "name": "SK하이닉스",
+    "yahoo_symbol": "000660.KS"
+  },
+  "000720": {
+    "name": "현대건설",
+    "yahoo_symbol": "000720.KS"
+  },
+  "001440": {
+    "name": "대한전선",
+    "yahoo_symbol": "001440.KS"
+  },
+  "003230": {
+    "name": "삼양식품",
+    "yahoo_symbol": "003230.KS"
+  },
+  "003535": {
+    "name": "한화투자증권우",
+    "yahoo_symbol": "003535.KS"
+  },
+  "003670": {
+    "name": "포스코퓨처엠",
+    "yahoo_symbol": "003670.KS"
+  },
+  "004100": {
+    "name": "태양금속",
+    "yahoo_symbol": "004100.KS"
+  },
+  "005070": {
+    "name": "코스모신소재",
+    "yahoo_symbol": "005070.KS"
+  },
+  "005290": {
+    "name": "동진쎄미켐",
+    "yahoo_symbol": "005290.KQ"
+  },
+  "005380": {
+    "name": "현대차",
+    "yahoo_symbol": "005380.KS"
+  },
+  "005490": {
+    "name": "POSCO홀딩스",
+    "yahoo_symbol": "005490.KS"
+  },
+  "005930": {
+    "name": "삼성전자",
+    "yahoo_symbol": "005930.KS"
+  },
+  "005950": {
+    "name": "이수화학",
+    "yahoo_symbol": "005950.KS"
+  },
+  "006340": {
+    "name": "대원전선",
+    "yahoo_symbol": "006340.KS"
+  },
+  "006400": {
+    "name": "삼성SDI",
+    "yahoo_symbol": "006400.KS"
+  },
+  "0080G0": {
+    "name": "KODEX 방산TOP10",
+    "yahoo_symbol": "0080G0.KS"
+  },
+  "009150": {
+    "name": "삼성전기",
+    "yahoo_symbol": "009150.KS"
+  },
+  "009540": {
+    "name": "HD한국조선해양",
+    "yahoo_symbol": "009540.KS"
+  },
+  "010120": {
+    "name": "LS ELECTRIC",
+    "yahoo_symbol": "010120.KS"
+  },
+  "010130": {
+    "name": "고려아연",
+    "yahoo_symbol": "010130.KS"
+  },
+  "010140": {
+    "name": "삼성중공업",
+    "yahoo_symbol": "010140.KS"
+  },
+  "012450": {
+    "name": "한화에어로스페이스",
+    "yahoo_symbol": "012450.KS"
+  },
+  "015760": {
+    "name": "한국전력",
+    "yahoo_symbol": "015760.KS"
+  },
+  "016360": {
+    "name": "삼성증권",
+    "yahoo_symbol": "016360.KS"
+  },
+  "017510": {
+    "name": "세명전기",
+    "yahoo_symbol": "017510.KQ"
+  },
+  "017670": {
+    "name": "SK텔레콤",
+    "yahoo_symbol": "017670.KS"
+  },
+  "017810": {
+    "name": "풀무원",
+    "yahoo_symbol": "017810.KS"
+  },
+  "017900": {
+    "name": "광전자",
+    "yahoo_symbol": "017900.KS"
+  },
+  "020760": {
+    "name": "일진디스플",
+    "yahoo_symbol": "020760.KS"
+  },
+  "021080": {
+    "name": "에이티넘인베스트",
+    "yahoo_symbol": "021080.KQ"
+  },
+  "030200": {
+    "name": "KT",
+    "yahoo_symbol": "030200.KS"
+  },
+  "033100": {
+    "name": "제룡전기",
+    "yahoo_symbol": "033100.KQ"
+  },
+  "034020": {
+    "name": "두산에너빌리티",
+    "yahoo_symbol": "034020.KS"
+  },
+  "035420": {
+    "name": "NAVER",
+    "yahoo_symbol": "035420.KS"
+  },
+  "035720": {
+    "name": "카카오",
+    "yahoo_symbol": "035720.KS"
+  },
+  "035900": {
+    "name": "JYP Ent.",
+    "yahoo_symbol": "035900.KQ"
+  },
+  "036090": {
+    "name": "위지트",
+    "yahoo_symbol": "036090.KQ"
+  },
+  "037270": {
+    "name": "YG PLUS",
+    "yahoo_symbol": "037270.KS"
+  },
+  "041190": {
+    "name": "우리기술투자",
+    "yahoo_symbol": "041190.KQ"
+  },
+  "041510": {
+    "name": "에스엠",
+    "yahoo_symbol": "041510.KQ"
+  },
+  "042660": {
+    "name": "한화오션",
+    "yahoo_symbol": "042660.KS"
+  },
+  "046970": {
+    "name": "우리로",
+    "yahoo_symbol": "046970.KQ"
+  },
+  "047050": {
+    "name": "포스코인터내셔널",
+    "yahoo_symbol": "047050.KS"
+  },
+  "047810": {
+    "name": "한국항공우주",
+    "yahoo_symbol": "047810.KS"
+  },
+  "049070": {
+    "name": "인탑스",
+    "yahoo_symbol": "049070.KQ"
+  },
+  "049950": {
+    "name": "미래컴퍼니",
+    "yahoo_symbol": "049950.KQ"
+  },
+  "050890": {
+    "name": "쏠리드",
+    "yahoo_symbol": "050890.KQ"
+  },
+  "051910": {
+    "name": "LG화학",
+    "yahoo_symbol": "051910.KS"
+  },
+  "052690": {
+    "name": "한전기술",
+    "yahoo_symbol": "052690.KS"
+  },
+  "055550": {
+    "name": "신한지주",
+    "yahoo_symbol": "055550.KS"
+  },
+  "056080": {
+    "name": "유진로봇",
+    "yahoo_symbol": "056080.KQ"
+  },
+  "056360": {
+    "name": "코위버",
+    "yahoo_symbol": "056360.KQ"
+  },
+  "060280": {
+    "name": "큐렉소",
+    "yahoo_symbol": "060280.KQ"
+  },
+  "062970": {
+    "name": "한국첨단소재",
+    "yahoo_symbol": "062970.KQ"
+  },
+  "064350": {
+    "name": "현대로템",
+    "yahoo_symbol": "064350.KS"
+  },
+  "066570": {
+    "name": "LG전자",
+    "yahoo_symbol": "066570.KS"
+  },
+  "069540": {
+    "name": "빛과전자",
+    "yahoo_symbol": "069540.KQ"
+  },
+  "071280": {
+    "name": "로체시스템즈",
+    "yahoo_symbol": "071280.KQ"
+  },
+  "071970": {
+    "name": "HD현대마린엔진",
+    "yahoo_symbol": "071970.KS"
+  },
+  "078130": {
+    "name": "에스엠국일",
+    "yahoo_symbol": "078130.KQ"
+  },
+  "079370": {
+    "name": "제우스",
+    "yahoo_symbol": "079370.KQ"
+  },
+  "079550": {
+    "name": "LIG디펜스앤에어로스페이스",
+    "yahoo_symbol": "079550.KS"
+  },
+  "083650": {
+    "name": "비에이치아이",
+    "yahoo_symbol": "083650.KQ"
+  },
+  "086520": {
+    "name": "에코프로",
+    "yahoo_symbol": "086520.KQ"
+  },
+  "089010": {
+    "name": "켐트로닉스",
+    "yahoo_symbol": "089010.KQ"
+  },
+  "090360": {
+    "name": "로보스타",
+    "yahoo_symbol": "090360.KQ"
+  },
+  "090710": {
+    "name": "휴림로봇",
+    "yahoo_symbol": "090710.KQ"
+  },
+  "096770": {
+    "name": "SK이노베이션",
+    "yahoo_symbol": "096770.KS"
+  },
+  "097230": {
+    "name": "HJ중공업",
+    "yahoo_symbol": "097230.KS"
+  },
+  "105560": {
+    "name": "KB금융",
+    "yahoo_symbol": "105560.KS"
+  },
+  "108490": {
+    "name": "로보티즈",
+    "yahoo_symbol": "108490.KQ"
+  },
+  "108860": {
+    "name": "셀바스AI",
+    "yahoo_symbol": "108860.KQ"
+  },
+  "109080": {
+    "name": "옵티시스",
+    "yahoo_symbol": "109080.KQ"
+  },
+  "115500": {
+    "name": "케이씨에스",
+    "yahoo_symbol": "115500.KQ"
+  },
+  "117730": {
+    "name": "티로보틱스",
+    "yahoo_symbol": "117730.KQ"
+  },
+  "121600": {
+    "name": "나노신소재",
+    "yahoo_symbol": "121600.KQ"
+  },
+  "122870": {
+    "name": "와이지엔터테인먼트",
+    "yahoo_symbol": "122870.KQ"
+  },
+  "189300": {
+    "name": "인텔리안테크",
+    "yahoo_symbol": "189300.KQ"
+  },
+  "189330": {
+    "name": "씨이랩",
+    "yahoo_symbol": "189330.KQ"
+  },
+  "189860": {
+    "name": "서전기전",
+    "yahoo_symbol": "189860.KQ"
+  },
+  "200710": {
+    "name": "에이디테크놀로지",
+    "yahoo_symbol": "200710.KQ"
+  },
+  "203650": {
+    "name": "드림시큐리티",
+    "yahoo_symbol": "203650.KQ"
+  },
+  "211270": {
+    "name": "AP위성",
+    "yahoo_symbol": "211270.KQ"
+  },
+  "214430": {
+    "name": "아이쓰리시스템",
+    "yahoo_symbol": "214430.KQ"
+  },
+  "232830": {
+    "name": "아이티센피엔에스",
+    "yahoo_symbol": "232830.KQ"
+  },
+  "247540": {
+    "name": "에코프로비엠",
+    "yahoo_symbol": "247540.KQ"
+  },
+  "257720": {
+    "name": "실리콘투",
+    "yahoo_symbol": "257720.KQ"
+  },
+  "272210": {
+    "name": "한화시스템",
+    "yahoo_symbol": "272210.KS"
+  },
+  "277810": {
+    "name": "레인보우로보틱스",
+    "yahoo_symbol": "277810.KQ"
+  },
+  "278470": {
+    "name": "에이피알",
+    "yahoo_symbol": "278470.KS"
+  },
+  "289010": {
+    "name": "아이스크림에듀",
+    "yahoo_symbol": "289010.KQ"
+  },
+  "290690": {
+    "name": "아리바이오홀딩스",
+    "yahoo_symbol": "290690.KQ"
+  },
+  "304100": {
+    "name": "솔트룩스",
+    "yahoo_symbol": "304100.KQ"
+  },
+  "322510": {
+    "name": "제이엘케이",
+    "yahoo_symbol": "322510.KQ"
+  },
+  "328130": {
+    "name": "루닛",
+    "yahoo_symbol": "328130.KQ"
+  },
+  "329180": {
+    "name": "HD현대중공업",
+    "yahoo_symbol": "329180.KS"
+  },
+  "338220": {
+    "name": "뷰노",
+    "yahoo_symbol": "338220.KQ"
+  },
+  "347860": {
+    "name": "알체라",
+    "yahoo_symbol": "347860.KQ"
+  },
+  "352820": {
+    "name": "하이브",
+    "yahoo_symbol": "352820.KS"
+  },
+  "356680": {
+    "name": "엑스게이트",
+    "yahoo_symbol": "356680.KQ"
+  },
+  "364980": {
+    "name": "TIGER 2차전지TOP10",
+    "yahoo_symbol": "364980.KS"
+  },
+  "373220": {
+    "name": "LG에너지솔루션",
+    "yahoo_symbol": "373220.KS"
+  },
+  "375500": {
+    "name": "DL이앤씨",
+    "yahoo_symbol": "375500.KS"
+  },
+  "377480": {
+    "name": "마음AI",
+    "yahoo_symbol": "377480.KQ"
+  },
+  "383310": {
+    "name": "에코프로에이치엔",
+    "yahoo_symbol": "383310.KQ"
+  },
+  "396270": {
+    "name": "넥스트칩",
+    "yahoo_symbol": "396270.KQ"
+  },
+  "420570": {
+    "name": "제이투케이바이오",
+    "yahoo_symbol": "420570.KQ"
+  },
+  "439090": {
+    "name": "마녀공장",
+    "yahoo_symbol": "439090.KQ"
+  },
+  "450080": {
+    "name": "에코프로머티",
+    "yahoo_symbol": "450080.KS"
+  },
+  "451250": {
+    "name": "삐아",
+    "yahoo_symbol": "451250.KQ"
+  },
+  "451760": {
+    "name": "컨텍",
+    "yahoo_symbol": "451760.KQ"
+  },
+  "454910": {
+    "name": "두산로보틱스",
+    "yahoo_symbol": "454910.KS"
+  },
+  "455900": {
+    "name": "엔젤로보틱스",
+    "yahoo_symbol": "455900.KQ"
+  },
+  "456010": {
+    "name": "아이씨티케이",
+    "yahoo_symbol": "456010.KQ"
+  },
+  "463250": {
+    "name": "TIGER K방산&우주",
+    "yahoo_symbol": "463250.KS"
+  }
+}

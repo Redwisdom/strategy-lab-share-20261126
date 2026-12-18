@@ -1,0 +1,16 @@
+[Unit]
+Description=Bithumb S2 (CRS 365/90) Spot Automated Trading Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/binance-strategy-lab
+ExecStart=/home/ubuntu/binance-strategy-lab/.venv/bin/python -m bots.bithumb_s2
+Restart=always
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

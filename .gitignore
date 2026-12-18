@@ -19,3 +19,14 @@ reports/
 .DS_Store
 .vscode/
 .idea/
+
+# Bot secrets, runtime DBs & logs
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+bot_data/
+logs/
+

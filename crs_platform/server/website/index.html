@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>CRS</title>
+<link rel="stylesheet" href="web.css">
+</head>
+<body>
+<section id="forcePw" hidden>
+  <div class="box">
+    <h2>새 비밀번호를 정해 주세요</h2>
+    <p class="mute">관리자가 비밀번호를 초기화했습니다. 새 비밀번호를 정해야 볼 수 있습니다. 매매는 그대로 돌고 있습니다.</p>
+    <form id="fpForm">
+      <input id="fpNew" type="password" placeholder="새 비밀번호 (8자 이상)" aria-label="새 비밀번호" autocomplete="new-password">
+      <input id="fpNew2" type="password" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 한 번 더" autocomplete="new-password">
+      <button class="prime">정하기</button>
+    </form>
+    <div class="err" id="fpErr"></div>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <header id="top">
+    <b class="brand">CRS</b>
+    <i class="vr"></i>
+    <div class="pop">
+      <button id="symBtn" aria-haspopup="listbox" aria-expanded="false"><span id="symName">BTCUSDT</span><svg viewBox="0 0 10 10" width="10" height="10"><path d="M1.5 3.5 5 7l3.5-3.5"/></svg></button>
+      <div id="symList" class="menu" role="listbox" hidden></div>
+    </div>
+    <i class="vr"></i>
+    <div class="tfs" id="tfs" role="group" aria-label="시간봉"></div>
+    <i class="vr"></i>
+    <select id="sigStrat" class="tsel" aria-label="그래프에 매수·매도 지점을 표시할 전략" title="그래프에 매수·매도 지점을 표시할 전략"></select>
+    <select id="sigDir" class="tsel" aria-label="방향" hidden></select>
+    <i class="vr"></i>
+    <button id="bInd" aria-pressed="true" hidden>지표</button>
+    <button id="bLogScale" aria-pressed="false">로그</button>
+    <button id="bFit" title="최근 봉으로 이동">최근으로</button>
+    <span class="grow"></span>
+    <span id="conn" class="mute"></span>
+    <button id="bTheme" class="ico" title="밝은 화면 / 어두운 화면" aria-label="밝은 화면 / 어두운 화면"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+    <span id="nick" class="nick"></span>
+    <button id="bLogout">로그아웃</button>
+  </header>
+
+  <div id="mid">
+    <div id="center">
+      <div id="chartBox">
+        <div id="legend"><div id="lgMain"></div><div id="lgInd"></div><div id="lgMark"></div></div>
+        <div id="chart"></div>
+        <div id="paneBox" hidden><div id="paneLg"></div><div id="pane"></div></div>
+      </div>
+      <div id="split" role="separator" aria-orientation="horizontal" aria-label="아래 창 크기 조절" tabindex="0"></div>
+      <div id="bottom">
+        <div class="tabs" id="bTabs">
+          <button data-b="tester">전략 테스터</button>
+          <button data-b="trades">내 매매</button>
+          <button data-b="account">내 계좌</button>
+          <span class="grow"></span>
+          <div class="seg" id="srcSeg" hidden></div>
+          <button id="bFold" class="ico" aria-label="아래 창 접기/펼치기" title="아래 창 접기/펼치기"><svg viewBox="0 0 24 24" width="18" height="18"><path d="m6 9 6 6 6-6"/></svg></button>
+        </div>
+
+        <!-- 전략 테스터 -->
+        <section id="b-tester" class="body">
+          <div class="bar">
+            <select id="selRes" aria-label="자세히 볼 결과"></select>
+            <button id="bCond"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>조건</button>
+            <i class="vr"></i>
+            <div class="subtabs" id="subTabs"><button data-s="over">개요</button><button data-s="period">연도·월별</button><button data-s="list">거래 목록</button></div>
+            <span class="grow"></span>
+            <span class="mute" id="btTitle"></span><span class="spin" id="btBusy" hidden>계산 중…</span>
+          </div>
+          <div class="err" id="btErr"></div>
+          <div id="s-over" class="over">
+            <div class="metrics" id="metrics"></div>
+            <div class="overgrid">
+              <div class="scroll"><table id="cmp"></table></div>
+              <div class="eqbox"><div class="read" id="eqRead"></div><div id="eq"></div></div>
+            </div>
+          </div>
+          <div id="s-period" class="scroll fill" hidden></div>
+          <div id="s-list" class="scroll fill" hidden><p class="mute pad" id="listNote"></p><table id="btTrades"></table></div>
+        </section>
+
+        <!-- 내 매매 -->
+        <section id="b-trades" class="body" hidden>
+          <div class="metrics" id="trTiles"></div>
+          <div class="scroll fill"><table id="trTable"></table><p class="mute pad" id="trEmpty"></p></div>
+          <div class="err" id="trErr"></div>
+        </section>
+
+        <!-- 내 계좌 -->
+        <section id="b-account" class="body" hidden>
+          <div class="metrics" id="acTiles"></div>
+          <div class="err" id="accErr"></div>
+          <div class="acgrid scroll fill">
+            <div><h3>보유 현황</h3><table id="slots"></table><h3>내 실제 수익률</h3><p class="mute pad" id="perfSub"></p><div id="perfTable" class="scroll"></div></div>
+            <div><h3>매매 조건</h3><div class="kv" id="plans"></div><p class="mute pad">조건 변경·시작·정지는 폰 앱에서만 할 수 있습니다.</p><h3>바이낸스 잔고</h3><div class="kv" id="balances"></div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <aside id="side">
+      <section data-p="watch">
+        <h2>관심 코인</h2>
+        <div class="wl" id="watch"></div>
+        <div class="detail" id="detail"></div>
+      </section>
+      <section data-p="cond" hidden>
+        <h2>시험 조건</h2>
+        <div class="sbody">
+          <p class="mute">과거 4시간봉으로 계산하는 시험입니다. 실제 매매에는 영향이 없고, 앞으로의 수익을 보장하지 않습니다. 코인은 왼쪽 위에서 고릅니다.</p>
+          <h3>전략 (여러 개 비교)</h3><div id="btStrats" class="checks"></div>
+          <h3><label for="btDir">방향</label></h3><select id="btDir"></select>
+          <h3>기간</h3><div class="pills" id="btPeriods"></div>
+          <div class="two"><input id="btStart" type="date" aria-label="시작 날짜"><input id="btEnd" type="date" aria-label="끝 날짜"></div>
+          <h3><label for="btCap">시작 금액 (USDT)</label></h3><input id="btCap" type="number" inputmode="decimal" min="1" value="1000"><p class="mute" id="btKrw"></p>
+          <div id="tuneBox" hidden>
+            <h3 class="line">조건 바꿔 보기 <button id="bTuneReset" class="lnk">기본값으로</button></h3>
+            <p class="mute">숫자를 바꾸면 기본 조건과 나란히 비교합니다. 실제 봇의 조건은 바뀌지 않습니다.</p>
+            <div id="tune"></div>
+          </div>
+        </div>
+      </section>
+      <section data-p="alerts" hidden><h2>알림</h2><div class="sbody"><div id="alerts"></div><p class="mute" id="alertsEmpty"></p></div></section>
+      <section data-p="me" hidden>
+        <h2>내 정보</h2>
+        <div class="sbody">
+          <div class="kv" id="meList"></div>
+          <h3>등록된 브라우저</h3>
+          <p class="mute">지금 로그인해 둔 브라우저입니다. 해제하면 그 브라우저는 바로 로그아웃됩니다. 다시 쓸 때는 아이디·비밀번호만 넣으면 됩니다.</p>
+          <div id="browsers"></div>
+          <h3>비밀번호 바꾸기</h3>
+          <form id="pwForm">
+            <input id="pwOld" type="password" placeholder="지금 비밀번호" aria-label="지금 비밀번호" autocomplete="current-password">
+            <input id="pwNew" type="password" placeholder="새 비밀번호 (8자 이상)" aria-label="새 비밀번호" autocomplete="new-password">
+            <input id="pwNew2" type="password" placeholder="새 비밀번호 한 번 더" aria-label="새 비밀번호 한 번 더" autocomplete="new-password">
+            <button class="prime">바꾸기</button>
+          </form>
+          <div class="err" id="pwErr"></div>
+          <button id="bLogout2" class="wide">로그아웃</button>
+        </div>
+      </section>
+    </aside>
+
+    <nav id="rail" aria-label="오른쪽 창">
+      <button data-p="watch" title="관심 코인" aria-label="관심 코인"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+      <button data-p="cond" title="시험 조건" aria-label="시험 조건"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+      <button data-p="alerts" title="알림" aria-label="알림"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+      <button data-p="me" title="내 정보" aria-label="내 정보"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    </nav>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="lightweight-charts.js"></script>
+<script src="web.js"></script>
+</body>
+</html>

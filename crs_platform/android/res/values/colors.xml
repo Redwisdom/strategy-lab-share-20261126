@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- index.html 의 바탕색(page 변수)과 같게: 상태 표시줄·페이지가 뜨기 전 배경 -->
+    <color name="page">#F9F9F7</color>
+    <color name="ic_bg">#0F172A</color>
+    <bool name="light_bars">true</bool>
+</resources>

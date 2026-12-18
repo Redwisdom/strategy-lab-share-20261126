@@ -40,14 +40,33 @@
 - [`interactive_reports/wooriro_046970_report.html`](interactive_reports/wooriro_046970_report.html) — 코스닥 우리로(`046970`) 11.9년 검증
 - [`interactive_reports/tqqq_2015_2026_report.html`](interactive_reports/tqqq_2015_2026_report.html) — 미국 나스닥 `TQQQ` 11.9년 검증
 - [`interactive_reports/four_stoch_v6_report.html`](interactive_reports/four_stoch_v6_report.html) — Strategy 04 (`4 Stochastics`) 선물·현물·TQQQ 3대 시장 비교
+- [`interactive_reports/upbit_btc_eth_hybrid_report.html`](interactive_reports/upbit_btc_eth_hybrid_report.html) — 업비트 BTC·ETH 하이브리드 상세 비교
+- [`interactive_reports/upbit_timeframes_btc_eth_report.html`](interactive_reports/upbit_timeframes_btc_eth_report.html) — 업비트 BTC·ETH 멀티 타임프레임(`1h/4h/8h/1D`) 비교
+- [`interactive_reports/crs_2026_5m_scalper_report.html`](interactive_reports/crs_2026_5m_scalper_report.html) — 2026 5분봉 CRS 스캘핑 연구
 
 ---
 
-## 4. 백테스트 엔진 및 직접 재현 방법
+## 4. 자동화 봇 · 4시간봉 멀티마켓 스캐너 · 웹/APK 플랫폼 (최신 업데이트)
+
+- **전 시장 4시간봉 `S2 + 하이브리드 C` 텔레그램 스캐너 (`bots/s2_scanner/`, `watchlists/`)**
+  - 대상: 한국 주식/지수(`120`종목) · 미국 주식/ETF(`75`종목) · 업비트 원화(`297`종목) 총 `492`종목
+  - 시그널 상태: `🟢 신규 매수` / `🔴 매도 추천` / `🟡 매수 준비` / `🟠 매도 임박` (`국주 → 미주 → 업빗` 그룹 정렬)
+  - 가이드 & 종목 목록: [`docs/s2_scanner_guide.md`](docs/s2_scanner_guide.md) · [`docs/channel_watchlist_notice.md`](docs/channel_watchlist_notice.md)
+  - GitHub Actions 워크플로우: [`.github/workflows/s2_scanner.yml`](.github/workflows/s2_scanner.yml) · [`.github/workflows/post_watchlist_notice.yml`](.github/workflows/post_watchlist_notice.yml)
+- **빗썸 현물 S2 자동매매 봇 (`bots/bithumb_s2/`, `deploy/`)**
+  - `CRS(365, 90) ±50` BTC+ETH 50:50 현물 자동매매 봇 및 AWS Lightsail 배포 스크립트
+  - 가이드: [`docs/bithumb_s2_bot_aws_guide.md`](docs/bithumb_s2_bot_aws_guide.md)
+- **CRS 웹 대시보드 · Android APK · 서버 플랫폼 (`crs_platform/`)**
+  - 웹/모바일 UI, 백테스트/모의투자/실매매 API 서버, Android APK 빌드 소스 *(모든 개인키·IP·도메인 제거 완료)*
+  - 안내: [`crs_platform/README.md`](crs_platform/README.md) · [`crs_platform/server/README.md`](crs_platform/server/README.md)
+
+---
+
+## 5. 백테스트 엔진 및 직접 재현 방법
 
 - **핵심 시뮬레이션 엔진**: [`src/binance_lab/engine/simulator.py`](src/binance_lab/engine/simulator.py) (`t`봉 종가 시그널 → `t+1`봉 시가 체결, 미래참조 차단, 수수료·슬리피지·펀딩비·격리마진 청산 반영)
 - **데이터 수집기**: [`binance_vision.py`](src/binance_lab/data/binance_vision.py) (바이낸스 선물) · [`upbit.py`](src/binance_lab/data/upbit.py) (업비트 현물) · [`bithumb.py`](src/binance_lab/data/bithumb.py) (빗썸 현물)
-- **단위 테스트 실행 (`17 passed`)**:
+- **단위 테스트 실행 (`24 passed`)**:
   ```bash
   python3 -m venv .venv && source .venv/bin/activate
   pip install -e ".[dev]"

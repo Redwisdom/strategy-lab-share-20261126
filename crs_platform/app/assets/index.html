@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CRS</title>
+<style>
+:root{--bg:#F9F9F7;--card:#fff;--ink:#1a1a1a;--mute:#6b6b6b;--line:#e4e4e0;--acc:#2563eb;--bad:#d93025;--ok:#188038}
+@media (prefers-color-scheme:dark){:root{--bg:#0D0D0D;--card:#1a1a1a;--ink:#ececec;--mute:#9a9a9a;--line:#2c2c2c;--acc:#5b8def;--bad:#f28b82;--ok:#81c995}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Noto Sans KR",sans-serif;padding:24px 18px 40px}
+.logo{font-size:44px;font-weight:900;letter-spacing:6px;text-align:center;margin:18vh 0 36px}
+.logo.top{font-size:24px;letter-spacing:3px;text-align:left;margin:20px 0 4px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-size:14px;color:var(--mute);margin:14px 0 6px}
+input{width:100%;font:inherit;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);margin:6px 0}
+.card input{background:var(--bg)}
+button{width:100%;font:inherit;font-weight:600;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;margin-top:14px}
+button.ghost{background:transparent;color:var(--mute);border:1px solid var(--line);font-weight:400}
+button.link{width:auto;background:transparent;color:var(--mute);font-weight:400;padding:8px;margin:6px auto 0;display:block;font-size:14px}
+button:disabled{opacity:.5}
+.inv{display:flex;gap:8px;align-items:center}.inv input{flex:1}
+.inv button{width:auto;margin:6px 0;padding:13px 14px;background:transparent;color:var(--acc);border:1px solid var(--line);font-weight:500;font-size:14px;white-space:nowrap}
+.err{color:var(--bad);margin-top:12px;white-space:pre-line;text-align:center}
+.msg{color:var(--ok);margin-top:12px;text-align:center;white-space:pre-line}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+code{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;user-select:all}
+.big{font-size:64px;text-align:center;margin:40px 0 0}
+.hide{display:none!important}
+.small{font-size:13px;color:var(--mute)}
+.seg{display:flex;gap:8px}.seg label{flex:1;margin:0;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;color:var(--ink)}
+.seg input{display:none}.seg input:checked+span{color:var(--acc);font-weight:700}
+#ver{text-align:center;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="logo" id="logo">CRS</div>
+<p class="sub hide" id="sub"></p>
+
+<!-- 첫 화면: 아이디 / 비밀번호 / 초대 코드 -->
+<div id="vFront" class="hide">
+  <input id="fId" placeholder="아이디" autocomplete="username" autocapitalize="off" spellcheck="false">
+  <input id="fPw" placeholder="비밀번호" type="password" autocomplete="current-password">
+  <input id="fPw2" class="hide" placeholder="비밀번호 한 번 더 (새 아이디 만들 때)" type="password" autocomplete="new-password">
+  <div class="err hide" id="pwHint"></div>
+  <div class="inv">
+    <input id="fInv" placeholder="초대 코드" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="bAsk">코드 요청</button>
+  </div>
+  <div id="askBox" class="hide">
+    <input id="fName" placeholder="이름 (관리자가 알아볼 수 있게)" maxlength="20">
+    <button id="bAskSend" class="ghost">요청 보내기</button>
+  </div>
+  <button id="bEnter">들어가기</button>
+  <div class="err" id="eFront"></div>
+  <div class="msg" id="mFront"></div>
+</div>
+
+<!-- 가입 (초대 코드를 넣은 사람만) -->
+<div id="vSignup" class="hide">
+  <div class="card">
+    <b>바이낸스 API 키 만들기</b>
+    <ol class="small">
+      <li>바이낸스 → 프로필 → <b>API 관리</b> → API 만들기 (시스템 생성)</li>
+      <li>권한: <b>현물·마진 거래 켜기</b>, <b>선물 켜기</b>, <b>출금은 끄기</b></li>
+      <li>IP 제한: <b>신뢰할 수 있는 IP만</b> → <code id="ip"></code> 입력</li>
+      <li>나온 API Key 와 Secret Key 를 아래에 붙여넣기 (Secret 은 한 번만 보여 줌)</li>
+    </ol>
+    <div class="small">키는 서버에 암호화해 저장되고, 출금 권한이 켜진 키는 받지 않습니다.</div>
+  </div>
+  <div class="card">
+    <label>별명 (관리자에게 보임)</label><input id="nickname" maxlength="20" placeholder="예: 철수">
+    <label>계정 종류</label>
+    <div class="seg">
+      <label><input type="radio" name="env" value="main" checked><span>실제 계정</span></label>
+      <label><input type="radio" name="env" value="demo"><span>데모 계정</span></label>
+    </div>
+    <label>API Key</label><input id="api_key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <label>Secret Key</label><input id="api_secret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="bSignup">가입 신청</button>
+    <div class="err" id="eSignup"></div>
+  </div>
+  <button class="link" id="bBack">처음으로</button>
+</div>
+
+<!-- 승인 대기 -->
+<div id="vPending" class="hide">
+  <div class="big">⏳</div>
+  <div class="card">관리자 승인을 기다리는 중입니다.<br><span class="small">승인되면 아래 버튼을 눌러 지문으로 들어가세요.</span>
+    <button id="bCheck">승인됐는지 확인 (지문)</button>
+    <div class="err" id="ePending"></div>
+  </div>
+</div>
+
+<!-- 지문 로그인 -->
+<div id="vLogin" class="hide">
+  <div class="big">🔒</div>
+  <button id="bLogin">지문으로 로그인</button>
+  <div class="err" id="eLogin"></div>
+</div>
+
+<button class="link hide" id="bReset">아이디·비밀번호로 다시 등록</button>
+<p class="small" id="ver"></p>
+
+<script>
+const P = {}; let seq = 0;
+window.__crs = (id, r) => { const f = P[id]; delete P[id]; if (f) f(r); };
+function crs(m, a) {
+  return new Promise(res => {
+    if (!window.CRS) return res({ error: "앱에서만 쓸 수 있습니다" });
+    const id = "c" + (++seq); P[id] = res; CRS.call(id, m, JSON.stringify(a || {}));
+  });
+}
+const $ = id => document.getElementById(id);
+let S = {}, CRED = null;   // CRED: 첫 화면에서 확인한 아이디·비밀번호·초대 코드 (가입 화면에서 씀, 저장하지 않음)
+
+function view(v, sub) {
+  for (const x of ["vFront", "vSignup", "vPending", "vLogin"]) $(x).classList.toggle("hide", x !== v);
+  $("logo").classList.toggle("top", v !== "vFront");
+  $("sub").classList.toggle("hide", !sub);
+  $("sub").textContent = sub || "";
+  $("bReset").classList.toggle("hide", !S.registered || v === "vFront" || v === "vSignup");
+  $("ver").classList.toggle("hide", v === "vFront");
+  window.scrollTo(0, 0);
+}
+async function load() {
+  S = await crs("state");
+  if (S.error) { view("vFront"); $("eFront").textContent = S.error; return; }
+  $("ver").textContent = S.device || "";
+  $("ip").textContent = S.server_ip;
+  if (!S.registered) view("vFront");
+  else if (S.status === "pending") view("vPending", "등록 신청 완료");
+  else {
+    view("vLogin", (S.nickname ? S.nickname + "님, " : "") + "지문으로 들어오세요.");
+    if (location.hash !== "#manual" && !window._auto) { window._auto = 1; login("eLogin"); }
+  }
+}
+function noBio() {
+  if (S.biometric === "ok") return false;
+  $("eFront").textContent = "이 폰에 지문이 등록돼 있지 않습니다.\n설정 → 생체 인식 및 보안 → 지문을 먼저 등록해 주세요.";
+  return true;
+}
+
+// 첫 화면: 초대 코드를 넣으면 = 새 아이디 만들기 → 비밀번호 확인 칸이 나타남
+function pwCheck() {
+  const making = $("fInv").value.trim() !== "";
+  $("fPw2").classList.toggle("hide", !making);
+  const p1 = $("fPw").value, p2 = $("fPw2").value;
+  const bad = making && p2 !== "" && p1 !== p2;
+  $("pwHint").textContent = bad ? "비밀번호 두 칸이 다릅니다." : "";
+  $("pwHint").classList.toggle("hide", !bad);
+  $("fPw2").style.borderColor = bad ? "var(--bad)" : (making && p2 && p1 === p2 ? "var(--ok)" : "");
+}
+for (const i of ["fInv", "fPw", "fPw2"]) $(i).addEventListener("input", pwCheck);
+$("bAsk").onclick = () => { $("askBox").classList.toggle("hide"); $("fName").focus(); };
+$("bAskSend").onclick = async () => {
+  $("eFront").textContent = $("mFront").textContent = "";
+  const name = $("fName").value.trim();
+  if (!name) { $("eFront").textContent = "이름을 적어 주세요."; return; }
+  $("bAskSend").disabled = true;
+  const r = await crs("requestInvite", { name });
+  $("bAskSend").disabled = false;
+  if (r.error) $("eFront").textContent = r.error;
+  else { $("mFront").textContent = "요청을 보냈습니다.\n관리자에게 초대 코드를 받아 위 칸에 넣어 주세요."; $("askBox").classList.add("hide"); }
+};
+$("bEnter").onclick = async () => {
+  $("eFront").textContent = $("mFront").textContent = "";
+  const a = { login_id: $("fId").value.trim(), password: $("fPw").value, invite: $("fInv").value.trim() };
+  if (!a.login_id || !a.password) { $("eFront").textContent = "아이디와 비밀번호를 넣어 주세요."; return; }
+  if (a.invite && $("fPw2").value !== a.password) {
+    $("eFront").textContent = $("fPw2").value ? "비밀번호 두 칸이 다릅니다. 다시 확인해 주세요." : "비밀번호를 한 번 더 넣어 주세요.";
+    $("fPw2").focus(); return;
+  }
+  if (noBio()) return;
+  const b = $("bEnter"); b.disabled = true;
+  if (a.invite) {   // 초대 코드가 있으면 새 계정 만들기 → 가입 화면
+    const r = await crs("precheck", a);
+    b.disabled = false;
+    if (r.error) { $("eFront").textContent = r.error; return; }
+    a.login_id = r.login_id; CRED = a;
+    view("vSignup", "아이디 " + a.login_id + " 로 가입합니다.");
+  } else {          // 아이디로 로그인 → 이 폰 등록 (관리자 승인)
+    const r = await crs("passwordLogin", a);
+    b.disabled = false;
+    if (r.error) { $("eFront").textContent = r.error; return; }
+    $("fPw").value = "";
+    load();
+  }
+};
+
+// 가입
+$("bBack").onclick = () => { CRED = null; view("vFront"); };
+$("bSignup").onclick = async () => {
+  const b = $("bSignup"); b.disabled = true; $("eSignup").textContent = "바이낸스 키 확인 중…";
+  const a = Object.assign({}, CRED, { env: document.querySelector("input[name=env]:checked").value });
+  for (const k of ["nickname", "api_key", "api_secret"]) a[k] = $(k).value.trim();
+  if (!a.nickname || !a.api_key || !a.api_secret) { $("eSignup").textContent = "모든 칸을 채워 주세요."; b.disabled = false; return; }
+  const r = await crs("signup", a);
+  b.disabled = false;
+  if (r.error) { $("eSignup").textContent = r.error; return; }
+  $("api_secret").value = ""; $("api_key").value = ""; $("fPw").value = $("fPw2").value = ""; CRED = null;
+  load();
+};
+
+// 승인 대기·지문
+function showErr(el, r) {
+  let m = r.error || "오류";
+  if (r.status === "pending") m = "아직 승인 전입니다. 관리자 승인 후 다시 눌러 주세요.";
+  if (r.status === "denied") m = "접속이 허용되지 않았습니다. 관리자에게 문의해 주세요.";
+  if (r.code === "key_invalid") m = "폰의 지문이 바뀌어 다시 등록해야 합니다.\n아래 '아이디·비밀번호로 다시 등록'을 눌러 주세요.";
+  if (r.code === "cancel") m = "";
+  $(el).textContent = m;
+}
+async function login(el) {
+  $(el).textContent = "";
+  const r = await crs("login");
+  if (!r.ok) { showErr(el, r); if (r.status === "pending") view("vPending", "등록 신청 완료"); }
+}
+$("bLogin").onclick = () => login("eLogin");
+$("bCheck").onclick = () => login("ePending");
+$("bReset").onclick = async () => {
+  if (!confirm("이 폰의 등록을 지우고 첫 화면으로 갑니다.\n아이디·비밀번호로 다시 등록하면 관리자 승인을 다시 받아야 합니다. 계속할까요?")) return;
+  await crs("reset"); location.hash = ""; window._auto = 1; load();
+};
+load();
+</script>
+</body>
+</html>

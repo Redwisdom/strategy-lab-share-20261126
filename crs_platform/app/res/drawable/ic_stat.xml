@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 상태 표시줄 알림 아이콘 (흰색 단색): 캔들 3개 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M5,9h1v10h-1z M3,11h5v6h-5z M11.5,5h1v12h-1z M9.5,7h5v7h-5z M18,3h1v10h-1z M16,5h5v5h-5z" />
+</vector>

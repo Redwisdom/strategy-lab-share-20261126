@@ -1,0 +1,18 @@
+# setup_api.sh 가 __DOMAIN__ 을 바꿔 /etc/caddy/Caddyfile 로 씀. 인증서(Let's Encrypt)는 Caddy 가 자동으로 받고 갱신.
+__DOMAIN__ {
+	# / 와 /web/ : 보기 전용 웹페이지 (로그인 전에는 로그인 화면만), /app/ : 폰 앱 화면
+	@site path / /web /web/* /api/* /app /app/*
+	handle @site {
+		reverse_proxy 127.0.0.1:8080
+	}
+	handle {
+		respond 404
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 64KB
+	}
+}

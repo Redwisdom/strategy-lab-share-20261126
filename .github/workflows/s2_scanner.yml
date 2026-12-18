@@ -1,0 +1,120 @@
+name: S2 4h Multi-Market Scanner
+
+on:
+  schedule:
+    # 1) Upbit Crypto 4h candles close at UTC 00, 04, 08, 12, 16, 20 (= KST 09, 13, 17, 21, 01, 05)
+    - cron: "13 0,4,8,12,16,20 * * *"
+    # 2) Korea Stocks (KRX) 4h candles close at KST 13:00 (04:00 UTC) and 15:30 (06:30 UTC), Mon-Fri
+    - cron: "10 4 * * 1-5"
+    - cron: "40 6 * * 1-5"
+    # 3) US Stocks (RTH) 4h candles close at ET 13:30 (17:30/18:30 UTC) and 16:00 (20:00/21:00 UTC), Mon-Fri
+    - cron: "40 18 * * 1-5"
+    - cron: "15 21 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      group:
+        description: "스캔 대상 시장 (all / crypto / kr / us)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - crypto
+          - kr
+          - us
+      strategy:
+        description: "전략 선택 (both: S2+하이브리드C 통합 / s2 / hybrid_c)"
+        required: true
+        default: "both"
+        type: choice
+        options:
+          - both
+          - s2
+          - hybrid_c
+      send_summary:
+        description: "현재 LONG 보유 사이클 전체 요약 포함 여부"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: s2-scanner-${{ github.event.schedule || inputs.group || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip -q
+          pip install -e . -q
+
+      - name: Run S2 + Hybrid C 4h Watchlist Scanner
+        env:
+          SCANNER_TELEGRAM_BOT_TOKEN: ${{ secrets.SCANNER_TELEGRAM_BOT_TOKEN }}
+          SCANNER_TELEGRAM_CHAT_ID: ${{ secrets.SCANNER_TELEGRAM_CHAT_ID }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_EXPR: ${{ github.event.schedule }}
+          MANUAL_GROUP: ${{ inputs.group }}
+          MANUAL_STRATEGY: ${{ inputs.strategy }}
+          MANUAL_SUMMARY: ${{ inputs.send_summary }}
+        run: |
+          set -euo pipefail
+          EXTRA_ARGS=()
+          STRATEGY="both"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            GROUP="${MANUAL_GROUP:-all}"
+            STRATEGY="${MANUAL_STRATEGY:-both}"
+            if [ "${MANUAL_SUMMARY:-false}" = "true" ]; then
+              EXTRA_ARGS+=(--send-summary --always-notify)
+            fi
+          else
+            case "$SCHEDULE_EXPR" in
+              *" 0,4,8,12,16,20 * * *")
+                GROUP="crypto"
+                # 00:xx UTC (= 09:xx KST): include daily active LONG summary once per day
+                HOUR_UTC="$(date -u +%H)"
+                if [ "$HOUR_UTC" = "00" ]; then
+                  EXTRA_ARGS+=(--send-summary)
+                fi
+                ;;
+              *" 4 * * 1-5")
+                GROUP="kr"
+                ;;
+              *" 6 * * 1-5")
+                GROUP="kr"
+                EXTRA_ARGS+=(--send-summary)
+                ;;
+              *" 18 * * 1-5")
+                GROUP="us"
+                ;;
+              *" 21 * * 1-5")
+                GROUP="us"
+                EXTRA_ARGS+=(--send-summary)
+                ;;
+              *)
+                GROUP="all"
+                ;;
+            esac
+          fi
+
+          echo "Executing 4h scanner: group=${GROUP} strategy=${STRATEGY} extra=${EXTRA_ARGS[*]:-none}"
+          python -m bots.s2_scanner --group "$GROUP" --strategy "$STRATEGY" "${EXTRA_ARGS[@]}"
